@@ -1,0 +1,1 @@
+Editable Android lamp JS (Three.js r160.1) extracted directly from the production HTML. The app ships the self-contained app/src/main/assets/lamp-standalone.html; no CDN or package download is needed for rendering. Changes to the editable copy must also be reflected in that HTML. MIT notice is included alongside the HTML.

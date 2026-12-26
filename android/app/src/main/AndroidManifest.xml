@@ -1,0 +1,31 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="64" android:versionName="0.90.1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <uses-permission android:name="android.permission.NFC"/>
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+  <uses-feature android:name="android.hardware.nfc" android:required="false"/>
+  <uses-feature android:name="android.hardware.location" android:required="false"/>
+  <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false"/>
+  <uses-feature android:name="android.hardware.sensor.light" android:required="false"/>
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+  <application android:name="app.lanpocket.remote.UiLanguage" android:label="duolinks" android:icon="@drawable/duolinks_launcher_legacy" android:theme="@style/DuolinksTheme" android:allowBackup="false" android:usesCleartextTraffic="true">
+    <activity android:name="app.lanpocket.remote.MainActivity" android:exported="true" android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|locale|layoutDirection">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+    <!-- SDK35: separate exact external-type NFC entry; no externally supplied remote commands.
+         When targetSdk >36 later, Android 17 requires DISPATCH_NFC_MESSAGE on this dedicated activity. -->
+    <activity android:name="app.lanpocket.remote.SensorDiagnosticsActivity" android:exported="false" android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|locale|layoutDirection"/>
+    <activity android:name="app.lanpocket.remote.NfcEntryActivity" android:exported="true" android:noHistory="true" android:excludeFromRecents="true">
+      <intent-filter><action android:name="android.nfc.action.NDEF_DISCOVERED"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="vnd.android.nfc" android:host="ext" android:path="/app.lanpocket.remote.v3:launch"/></intent-filter>
+    </activity>
+    <service android:name="app.lanpocket.remote.LuxService" android:exported="false" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-owned, explicitly started ambient light, background-screen state and optional activity-estimate posture sync for a paired PC display on local Wi-Fi; persistent visible stop notification."/>
+    </service>
+  </application>
+</manifest>

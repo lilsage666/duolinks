@@ -1,0 +1,18 @@
+package app.lanpocket.remote;
+import android.app.*;import android.content.*;import android.os.*;import android.graphics.*;import android.view.*;import java.time.Duration;import java.io.*;import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.*;import org.robolectric.android.controller.ActivityController;
+@RunWith(RobolectricTestRunner.class) @Config(sdk=35,qualifiers="w390dp-h844dp-notnight-mdpi",application=android.app.Application.class) @LooperMode(LooperMode.Mode.PAUSED) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class V35SilkNative{
+ ActivityController<MainActivity> c;MainActivity a;
+ @Before public void setup(){c=Robolectric.buildActivity(MainActivity.class);a=c.get();a.getPreferences(0).edit().putBoolean("launch_entrance",false).putString("sound_profile","off").apply();c.create().start().resume().visible().windowFocusChanged(true);}
+ @After public void stop(){c.pause().stop().destroy();}
+ void layout(){View d=a.getWindow().getDecorView();d.measure(View.MeasureSpec.makeMeasureSpec(390,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(844,View.MeasureSpec.EXACTLY));d.layout(0,0,390,844);Shadows.shadowOf(Looper.getMainLooper()).idle();}
+ Bitmap render(String label)throws Exception{layout();Bitmap b=Bitmap.createBitmap(390,844,Bitmap.Config.ARGB_8888);a.getWindow().getDecorView().draw(new Canvas(b));try(FileOutputStream o=new FileOutputStream(new File(System.getProperty("duo.preview.dir"),label))){b.compress(Bitmap.CompressFormat.PNG,100,o);}return b;}
+ @Test public void realHandlerTimerMovesAndPauses()throws Exception{
+  a.silkOverride=true;a.setBackgroundChoice("dynamic",null);a.switchPage(2);Bitmap first=render("v35-silk-timer-before.png");float x=a.silk.x;
+  Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8));Bitmap second=render("v35-silk-timer-after.png");Assert.assertTrue(a.silkTime>=5000);Assert.assertTrue(Math.abs(a.silk.x-x)>15);int changed=0;for(int y=80;y<800;y+=4)if(Math.abs(Color.red(first.getPixel(3,y))-Color.red(second.getPixel(3,y)))>1)changed++;Assert.assertTrue("actual exposed background changes",changed>20);System.out.println("timer phase "+a.silkTime+"; edge pixel changes="+changed);first.recycle();second.recycle();
+  a.touchHeld=true;long prev=a.silkTime;Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));Assert.assertEquals(prev,a.silkTime);a.touchHeld=false;Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));Assert.assertTrue(a.silkTime>prev);c.windowFocusChanged(false);prev=a.silkTime;Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));Assert.assertEquals(prev,a.silkTime);
+ }
+ @Test public void wallpaperSameViewportAcrossAllPagesAndScroll()throws Exception{
+  Bitmap custom=Bitmap.createBitmap(384,832,Bitmap.Config.ARGB_8888);int[] p=new int[384*832];for(int y=0;y<832;y++)for(int x=0;x<384;x++)p[y*384+x]=0xff000000|(200+(x/8)%55)<<16|(205+(y/15)%45)<<8|230;custom.setPixels(p,0,384,0,0,384,832);a.setBackgroundChoice("wallpaper",custom);Bitmap home=render("v35-wallpaper-home.png");a.switchPage(2);Bitmap work=render("v35-wallpaper-workbench.png");a.openSettings(MainActivity.CALIBRATION);a.settingsScroll.scrollTo(0,99999);Bitmap setting=render("v35-wallpaper-settings.png");int checked=0;for(int y=80;y<800;y+=8){int color=home.getPixel(3,y);Assert.assertEquals("workbench wallpaper same y="+y,color,work.getPixel(3,y));Assert.assertEquals("settings wallpaper same y="+y,color,setting.getPixel(3,y));checked++;}System.out.println("same fixed viewport samples "+checked);home.recycle();work.recycle();setting.recycle();
+ }
+}

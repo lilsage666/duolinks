@@ -1,0 +1,18 @@
+package app.lanpocket.remote;
+import android.view.*;import android.widget.*;import android.content.*;import android.graphics.*;import android.os.*;
+import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.*;import org.robolectric.android.controller.ActivityController;import static org.junit.Assert.*;
+@RunWith(RobolectricTestRunner.class) @Config(sdk=35,application=android.app.Application.class) @LooperMode(LooperMode.Mode.PAUSED)
+public class ActivityV18Test {
+ MainActivity a; ActivityController<MainActivity> c;
+ @Before public void start(){c=Robolectric.buildActivity(MainActivity.class);a=c.get();a.getPreferences(0).edit().clear().putBoolean("launch_entrance",false).putString("sound_profile","off").apply();c.create().start().resume().visible();}
+ @After public void stop(){if(c!=null)c.pause().stop().destroy();}
+ View find(View v,String description){if(description.equals(v.getContentDescription()))return v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){View f=find(g.getChildAt(i),description);if(f!=null)return f;}}return null;}
+ View byText(View v,String text){if(v instanceof TextView&&text.contentEquals(((TextView)v).getText()))return v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){View f=byText(g.getChildAt(i),text);if(f!=null)return f;}}return null;}
+ void tab(String label){View t=find(a.getWindow().getDecorView(),label);assertNotNull("tab "+label,t);assertTrue(t.performClick());}
+ void layout(){View v=a.getWindow().getDecorView();v.measure(View.MeasureSpec.makeMeasureSpec(390,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(844,View.MeasureSpec.EXACTLY));v.layout(0,0,390,844);}
+ @Test public void vectorResources(){int res=a.getResources().getIdentifier("duo_mic","drawable",a.getPackageName());assertTrue("mic compiled resource",res!=0);assertNotNull(a.getDrawable(res));android.graphics.Path p=android.util.PathParser.createPathFromPathData("M5.5 10.5v2a6.5 6.5 0 0 0 13 0v-2M12 19v3");assertNotNull(p);}
+ @Test public void openAndReturn(){assertEquals(0,a.page);layout();tab("工作台");assertEquals(2,a.page);assertEquals(a.tiles.size(),a.tileViews.size());layout();tab("光照");assertEquals(0,a.page);tab("工作台");assertEquals(2,a.page);layout();}
+ @Test public void emptyAndLargeAndEdit(){a.tiles.clear();tab("工作台");assertEquals(2,a.page);assertEquals(0,a.tileViews.size());assertNotNull(byText(a.body,"添加工作台组件"));tab("光照");for(int i=0;i<60;i++)a.tiles.add(new Workbench.Tile("action","软件"+i,java.util.Collections.singletonList("launch_"+i)));tab("工作台");assertEquals(60,a.tileViews.size());layout();View edit=byText(a.body,"编辑");assertNotNull(edit);edit.performClick();assertTrue(a.editing);assertEquals(60,a.tileViews.size());layout();}
+ @Test public void existingTilesAndManualPill(){a.tiles=Workbench.load(Workbench.save(Workbench.defaults()));a.tiles.add(new Workbench.Tile("action","开发环境",java.util.Arrays.asList("app1","app2")));String original=Workbench.save(a.tiles);assertNotNull(a.resumeAuto);tab("工作台");assertEquals(original,Workbench.save(a.tiles));assertEquals(a.tiles.size(),a.tileViews.size());for(java.util.Map.Entry<Button,Workbench.Tile> e:a.tileViews.entrySet())if(e.getValue().type.equals("key")&&e.getValue().ids.get(0).matches("up|down"))assertTrue(e.getKey().performClick());assertEquals(original,Workbench.save(a.tiles));}
+ @Test public void blackPageAllTiles(){tab("工作台");a.idle=true;a.renderAmbient();assertEquals(a.tiles.size(),a.ambientTiles.size());assertNotNull(a.ambientLamp);layout();}
+}

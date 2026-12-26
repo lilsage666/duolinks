@@ -1,0 +1,19 @@
+package app.lanpocket.remote;
+import org.json.*;import java.util.*;import java.net.*;import java.nio.charset.StandardCharsets;import com.sun.net.httpserver.*;
+public class V39StatsTest{
+ static int n;static void ok(boolean v,String m){if(!v)throw new AssertionError(m);n++;System.out.println("PASS "+m);}
+ public static void main(String[] args)throws Exception{
+  JSONObject j=new JSONObject().put("ok",true).put("date","2026-12-25").put("timeZone","CST").put("computerSeconds",600).put("phoneOverlapSeconds",0).put("coverageSeconds",1200).put("phoneObservedSeconds",400).put("estimated",true).put("light",new JSONArray().put(point(0,0)).put(point(5,50)).put(point(20,200))).put("hours",new JSONArray().put(new JSONObject().put("hour",0).put("computerSeconds",600).put("phoneOverlapSeconds",0)));
+  DailyStats d=new DailyStats(j);ok(d.coverage==1200&&d.phoneObserved&&d.phone==0&&d.light.get(0).lux==0,"truthful measured zero versus missing data");ok(DailyStats.consecutive(d.light.get(0),d.light.get(1))&&!DailyStats.consecutive(d.light.get(1),d.light.get(2)),"line stops at missing buckets");
+  ok(!new DailyStats(new JSONObject(j.toString()).put("phoneObservedSeconds",0)).phoneObserved,"no phone observation not fake zero");ok(!DailyStats.date("2026-02-30")&&!DailyStats.date("2026-12-25&x")&&DailyStats.date("2026-12-25"),"date strict and safe");ok(!new DailyStats.Capability(null).supported&&!new DailyStats.Capability(new JSONObject().put("stats",new JSONObject().put("enabled",true))).remote,"legacy and independent viewing gate");
+  ok(DailyStats.candidate(true,false,true,false,false,"held"),"consented background held phone estimate");for(boolean[] flags:new boolean[][]{{false,false,true,false,false},{true,true,true,false,false},{true,false,false,false,false},{true,false,true,true,false},{true,false,true,false,true}})ok(!DailyStats.candidate(flags[0],flags[1],flags[2],flags[3],flags[4],"held"),"protected activity not counted");
+  ok(!DailyStats.candidate(true,false,true,false,false,"unknown")&&!DailyStats.candidate(true,false,true,false,false,"placed"),"no invented holding evidence");
+  JSONObject b=DailyStats.heartbeat(true,false);ok(b.length()==2&&b.getBoolean("interactive")&&!b.getBoolean("otherApp"),"only two explicit booleans");try{DailyStats.heartbeat(false,true);throw new AssertionError();}catch(IllegalArgumentException e){ok(true,"reject contradictory activity");}
+  List<String> hits=new ArrayList<>();HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+  server.createContext("/v11/stats",e->{try{hits.add(e.getRequestURI().toString());byte[] r=j.toString().getBytes(StandardCharsets.UTF_8);e.sendResponseHeaders(200,r.length);e.getResponseBody().write(r);}finally{e.close();}});
+  server.createContext("/v11/stats/presence",e->{try{JSONObject x=new JSONObject(new String(e.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));if(x.length()!=2)throw new AssertionError("unexpected access data");hits.add(x.toString());byte[] r="{\"ok\":true}".getBytes(StandardCharsets.UTF_8);e.sendResponseHeaders(200,r.length);e.getResponseBody().write(r);}finally{e.close();}});server.start();
+  try{LanApi api=new LanApi(new LanApi.Config("192.168.1.5",8765,"test-only-stats-auth"),u->(HttpURLConnection)new URL("http","127.0.0.1",server.getAddress().getPort(),u.getFile()).openConnection(Proxy.NO_PROXY));ok(api.stats(null).computer==600,"actual PC default date endpoint");api.stats("2026-12-25");api.statsPresence(true,true);api.statsPresence(false,false);ok(hits.get(1).equals("/v11/stats?date=2026-12-25")&&hits.size()==4,"explicit date + active and revoked only");}finally{server.stop(0);}
+  System.out.println("TOTAL "+n+" PASS");
+ }
+ static JSONObject point(int minute,double value)throws Exception{return new JSONObject().put("minute",minute).put("lux",value).put("samples",1);}
+}

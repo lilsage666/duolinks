@@ -1,0 +1,2 @@
+# Third-party notices
+Three.js r160.1: MIT, original copyright notice included at app/src/main/assets/THREE-LICENSE.txt and in embedded html. Project lamp artwork, icons and procedural one-shot sounds are original project assets, not Apple/Windows assets or captured commercial recordings. Standard Android framework and JDK are externally installed. Build dependencies (Gradle 8.9 and AGP 8.7.3) are not redistributed. Test-only org.json:json:20250107 (JSON license), JUnit 4.13.2 (EPL 1.0) and Robolectric 4.14.1 (Apache-2.0) are external dependencies and not redistributed.

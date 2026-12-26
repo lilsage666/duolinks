@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Moonline",
+    "file": "ambient-moonline.jpg",
+    "width": 1920,
+    "height": 1080,
+    "bytes": 163235,
+    "sha256": "9b846d0aa7ffd9be1a8c824ea1e384f3fca629d39e0a2e0c407d2bcdde4e189c"
+  },
+  {
+    "name": "Prism",
+    "file": "ambient-prism.jpg",
+    "width": 1920,
+    "height": 1080,
+    "bytes": 124272,
+    "sha256": "b50a2655375d81d82becf2425a67df6306a9cb3ef42a5c80698f00511c467a82"
+  },
+  {
+    "name": "Dusk",
+    "file": "ambient-dusk.jpg",
+    "width": 1920,
+    "height": 1080,
+    "bytes": 195638,
+    "sha256": "624e56ab42aed4addb8f0f3346ba5d9f437ecc232aa6479d89e2dbb5767277bd"
+  }
+]

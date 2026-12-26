@@ -1,0 +1,17 @@
+.gradle/
+build/
+**/build/
+build-portable/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.apk
+*.aab
+*.idsig
+.idea/
+*.iml
+*.log
+.env
+.DS_Store

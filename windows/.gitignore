@@ -1,0 +1,10 @@
+dist/
+*.exe
+*.dll
+*.pfx
+*.p12
+*.key
+*.log
+__pycache__/
+.venv/
+model/

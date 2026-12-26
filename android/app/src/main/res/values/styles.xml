@@ -1,0 +1,22 @@
+<resources>
+  <style name="DuolinksTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:colorAccent">#606060</item>
+    <item name="android:colorControlActivated">#606060</item>
+    <item name="android:colorControlNormal">#8C8C8C</item>
+    <item name="android:colorControlHighlight">#33757575</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:windowBackground">#FFFFFF</item>
+    <item name="android:forceDarkAllowed">false</item>
+  </style>
+  <style name="DuolinksDarkTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:colorAccent">#83B98B</item>
+    <item name="android:colorControlActivated">#83B98B</item>
+    <item name="android:colorControlNormal">#B8B9C0</item>
+    <item name="android:colorControlHighlight">#33757575</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+    <item name="android:windowBackground">#191A1E</item>
+    <item name="android:forceDarkAllowed">false</item>
+  </style>
+</resources>
