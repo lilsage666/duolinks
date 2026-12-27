@@ -4,8 +4,6 @@
 
 [简体中文](README.zh-CN.md) · v0.91.2
 
-**v0.91.2:** Refined selectors and dialogs on both platforms. Windows defaults to the app's own glass material, with an option to follow the system; high-contrast accessibility takes precedence. Android uses cross-window blur where supported (API 31+) and a readable fallback when unavailable or disabled. System file pickers and permission prompts retain their original system appearance.
-
 **An Android light sensor and a shortcut pad for your Windows desk.**
 
 Place your phone next to your monitor. duolinks can follow the light in the room, while the same phone gives you quick access to apps, media controls, screenshots, shortcuts and voice input. Everyday control runs over a local network, without ADB or a USB cable.
@@ -48,6 +46,7 @@ There is also a 1% chance of a hidden startup easter egg.
 - **Voice:** Optional PC-local speech recognition enters text into the selected foreground app without automatically submitting it. The separate app-voice shortcut can invoke a supported foreground app's native voice input.
 - **Desk display:** An interactive 3D lamp with a soft volumetric light beam, physical click/spring/hinge Foley and a low-light always-on interface that retains shortcuts. Brightness can follow room light; pixel shifting helps reduce burn-in risk but cannot guarantee prevention.
 - **Statistics:** Opt-in daily light and PC usage charts. Each phone's activity is counted separately, and overlapping phone time is counted once in the combined total. PC idle time is an additional estimate, not a productivity measurement. Missing data is not zero.
+- **Interface:** A compact lighting page and a consistent glass material for app-owned selectors and dialogs. Windows can follow the system instead; high-contrast accessibility takes precedence. Android uses background blur on supported Android 12+ devices and a readable fallback otherwise. System prompts keep their own appearance.
 - **Language:** English and Simplified Chinese. Each device follows its own system language by default, with a manual override in Settings. Interface language does not change transcription output.
 
 ### Away mode
@@ -71,18 +70,9 @@ Pairing alone does not grant remote-control permissions. Do not share invitation
 
 ## How it works
 
-```mermaid
-flowchart TD
-  A["Primary Android phone · fresh lux"] --> B["Pinned TLS connection · trusted LAN"]
-  B --> C{"Windows brightness mode"}
-  C -->|"Automatic"| D["Map valid lux through calibration profile"]
-  C -->|"Manual or locked"| E["Keep chosen level"]
-  D --> F["Adjust an eligible active display"]
-  F --> G["Return confirmed display state"]
-  E --> G
-  H["Either paired phone · Workbench"] --> I["Verify device and action permission"]
-  I -->|"Allowed"| J["Run the requested action on Windows"]
-```
+![duolinks architecture: two independently paired Android phones, trusted LAN and local Windows controls](docs/media/how-it-works.png)
+
+The primary phone supplies light and Away-state inputs. Both paired phones can use authorized shortcuts and opt-in statistics. Windows verifies their identities and requested permissions, then performs supported actions locally.
 
 ## Build
 

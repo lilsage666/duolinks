@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="538" viewBox="0 0 1240 538" role="img" aria-labelledby="title desc" xml:lang="zh">
+<title id="title">Android 客户端 / 认证传输层 / Windows 主机</title>
+<desc id="desc">设备身份与权限验证; 光照与离席; 工作台; 统计; 状态回传</desc>
+<defs>
+ <marker id="a" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" viewBox="0 0 7 7" orient="auto-start-reverse"><path d="M0 0 7 3.5 0 7z" fill="#626962"/></marker>
+ <marker id="g" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" viewBox="0 0 7 7" orient="auto-start-reverse"><path d="M0 0 7 3.5 0 7z" fill="#a48a56"/></marker>
+</defs>
+<g font-family="'Noto Sans CJK SC', 'Microsoft YaHei', Arial, sans-serif"><rect x="1" y="1" width="1238" height="536" rx="6" fill="#fff" stroke="#d9dcd7" stroke-width="1.3"/>
+<text x="34" y="43" font-size="23" font-weight="700" fill="#252a26" text-anchor="start">Android 客户端</text>
+<text x="401" y="43" font-size="23" font-weight="700" fill="#252a26" text-anchor="start">认证传输层</text>
+<text x="700" y="43" font-size="23" font-weight="700" fill="#252a26" text-anchor="start">Windows 主机</text>
+<path d="M34 58H319 M401 58H613 M700 58H1204" fill="none" stroke="#aeb4ae" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="34" y="87" width="285" height="145" rx="7" fill="#fcfaf4" stroke="#ac925f" stroke-width="1.4"/>
+<rect x="34" y="293" width="285" height="145" rx="7" fill="#fafbfa" stroke="#b2b8b1" stroke-width="1.4"/>
+<rect x="34" y="87" width="285" height="43" rx="7" fill="#f5efdf" stroke="#ac925f" stroke-width="1.4"/>
+<rect x="34" y="293" width="285" height="43" rx="7" fill="#eef0ee" stroke="#b2b8b1" stroke-width="1.4"/>
+<text x="48" y="115" font-size="22" font-weight="700" fill="#252a26" text-anchor="start">主手机</text>
+<text x="48" y="158" font-size="18" font-weight="500" fill="#252a26" text-anchor="start">环境光传感器</text>
+<text x="48" y="184" font-size="18" font-weight="400" fill="#252a26" text-anchor="start">离席状态信号（可选）</text>
+<text x="48" y="210" font-size="18" font-weight="400" fill="#252a26" text-anchor="start">工作台 · 使用状态（可选）</text>
+<text x="48" y="321" font-size="21" font-weight="700" fill="#252a26" text-anchor="start">第二部手机（可选）</text>
+<text x="48" y="364" font-size="18" font-weight="500" fill="#252a26" text-anchor="start">工作台</text>
+<text x="48" y="390" font-size="18" font-weight="400" fill="#252a26" text-anchor="start">使用状态（可选）</text>
+<text x="48" y="416" font-size="18" font-weight="400" fill="#252a26" text-anchor="start">设备独立授权</text>
+<path d="M319 161H352V207H401" fill="none" stroke="#a48a56" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#g)" marker-start="url(#g)"/>
+<path d="M319 365H352V311H401" fill="none" stroke="#626962" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a)" marker-start="url(#a)"/>
+<rect x="401" y="151" width="212" height="220" rx="7" fill="#f7f8f7" stroke="#a9aea8" stroke-width="1.4"/>
+<text x="507" y="187" font-size="23" font-weight="700" fill="#252a26" text-anchor="middle">可信私人局域网</text>
+<path d="M419 199H595" fill="none" stroke="#c2c7c1" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="507" y="232" font-size="19" font-weight="700" fill="#252a26" text-anchor="middle">TLS · TCP 8766</text>
+<text x="507" y="269" font-size="17" font-weight="500" fill="#252a26" text-anchor="middle">固定电脑公钥</text>
+<text x="507" y="307" font-size="16" font-weight="400" fill="#252a26" text-anchor="middle">配对与本地重新发现</text>
+<rect x="700" y="81" width="504" height="375" rx="7" fill="#fafbfa" stroke="#a9aea8" stroke-width="1.4"/>
+<path d="M613 207H657V127H718" fill="none" stroke="#626962" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M718 145H676V311H613" fill="none" stroke="#626962" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="634" y="194" font-size="11.5" font-weight="500" fill="#5a625a" text-anchor="middle">请求</text>
+<text x="643" y="300" font-size="13" font-weight="500" fill="#5a625a" text-anchor="middle">状态回传</text>
+<rect x="718" y="99" width="468" height="60" rx="7" fill="#fff" stroke="#a9aea8" stroke-width="1.4"/>
+<text x="952" y="123" font-size="19" font-weight="700" fill="#252a26" text-anchor="middle">设备身份与权限验证</text>
+<text x="952" y="145" font-size="16" font-weight="500" fill="#515952" text-anchor="middle">主设备选择</text>
+<path d="M952 159V182H791V201" fill="none" stroke="#a48a56" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#g)"/>
+<path d="M952 182V201" fill="none" stroke="#626962" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M952 182H1112V201" fill="none" stroke="#626962" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="718" y="201" width="148" height="110" rx="7" fill="#fcfaf4" stroke="#ac925f" stroke-width="1.4"/>
+<text x="791" y="224" font-size="14" font-weight="600" fill="#88703c" text-anchor="middle">仅主设备</text>
+<text x="791" y="259" font-size="20" font-weight="700" fill="#252a26" text-anchor="middle">光照与离席</text>
+<text x="791" y="287" font-size="14.5" font-weight="400" fill="#252a26" text-anchor="middle">亮度 / 色温</text>
+<path d="M791 311V350" fill="none" stroke="#a48a56" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#g)"/>
+<rect x="718" y="350" width="148" height="86" rx="7" fill="#fff" stroke="#ac925f" stroke-width="1.4"/>
+<text x="791" y="376" font-size="17" font-weight="700" fill="#252a26" text-anchor="middle">显示驱动</text>
+<text x="791" y="401" font-size="14.5" font-weight="500" fill="#252a26" text-anchor="middle">WMI / DDC-CI</text>
+<text x="791" y="422" font-size="14.5" font-weight="400" fill="#252a26" text-anchor="middle">SDR Gamma</text>
+<rect x="878" y="201" width="148" height="110" rx="7" fill="#fff" stroke="#a9aea8" stroke-width="1.4"/>
+<text x="952" y="224" font-size="14" font-weight="600" fill="#565e57" text-anchor="middle">两部设备</text>
+<text x="952" y="259" font-size="20" font-weight="700" fill="#252a26" text-anchor="middle">工作台</text>
+<text x="952" y="287" font-size="14.5" font-weight="400" fill="#252a26" text-anchor="middle">已授权操作</text>
+<path d="M952 311V350" fill="none" stroke="#626962" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="878" y="350" width="148" height="86" rx="7" fill="#fff" stroke="#a9aea8" stroke-width="1.4"/>
+<text x="952" y="376" font-size="17" font-weight="700" fill="#252a26" text-anchor="middle">本机操作</text>
+<text x="952" y="401" font-size="14.5" font-weight="500" fill="#252a26" text-anchor="middle">应用 · 按键 · 媒体</text>
+<rect x="1038" y="201" width="148" height="110" rx="7" fill="#fff" stroke="#a9aea8" stroke-width="1.4"/>
+<text x="1112" y="224" font-size="14" font-weight="600" fill="#565e57" text-anchor="middle">两部 · 可选记录</text>
+<text x="1112" y="259" font-size="20" font-weight="700" fill="#252a26" text-anchor="middle">统计</text>
+<text x="1112" y="287" font-size="14.5" font-weight="400" fill="#252a26" text-anchor="middle">光照 / 使用情况</text>
+<path d="M1112 311V350" fill="none" stroke="#626962" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="1038" y="350" width="148" height="86" rx="7" fill="#fff" stroke="#a9aea8" stroke-width="1.4"/>
+<text x="1112" y="376" font-size="17" font-weight="700" fill="#252a26" text-anchor="middle">本地存储</text>
+<text x="1112" y="401" font-size="14.5" font-weight="500" fill="#252a26" text-anchor="middle">使用与光照记录</text>
+<path d="M34 474H1204" fill="none" stroke="#d0d5cf" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M36 499h36" fill="none" stroke="#a48a56" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#g)" marker-start="url(#g)"/>
+<text x="82" y="504" font-size="15" font-weight="500" fill="#252a26" text-anchor="start">主手机链路</text>
+<path d="M236 499h36" fill="none" stroke="#626962" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="282" y="504" font-size="15" font-weight="500" fill="#252a26" text-anchor="start">副手机链路</text>
+<text x="1204" y="504" font-size="16" font-weight="400" fill="#535b54" text-anchor="end">显示器控制要求单个符合条件的活动显示输出。</text>
+</g></svg>
