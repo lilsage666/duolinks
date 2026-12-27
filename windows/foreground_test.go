@@ -93,7 +93,20 @@ func TestFollowForegroundVoiceTicket(t *testing.T) {
 	current.Runtime = "different-field"
 	current.Generation++
 	fmu.Unlock()
-	time.Sleep(110 * time.Millisecond)
+	func() {
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			a.mu.Lock()
+			v := a.voiceTicket
+			observed := v != nil && v.changed.Load()
+			a.mu.Unlock()
+			if observed {
+				return
+			}
+			time.Sleep(time.Millisecond * 5)
+		}
+		t.Fatal("focus monitor did not observe a changed field")
+	}()
 	c, m = voiceWithTicket(t, s.Client(), s.URL, a.token, ticket)
 	if c != 200 || m["inserted"] != false || inserted != 1 {
 		t.Fatal("same window changed focus", c, m)
@@ -104,7 +117,20 @@ func TestFollowForegroundVoiceTicket(t *testing.T) {
 	current.HWND = 99
 	current.Generation++
 	fmu.Unlock()
-	time.Sleep(110 * time.Millisecond)
+	func() {
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			a.mu.Lock()
+			v := a.voiceTicket
+			observed := v != nil && v.changed.Load()
+			a.mu.Unlock()
+			if observed {
+				return
+			}
+			time.Sleep(time.Millisecond * 5)
+		}
+		t.Fatal("focus monitor did not observe a changed field")
+	}()
 	fmu.Lock()
 	current = old
 	fmu.Unlock()

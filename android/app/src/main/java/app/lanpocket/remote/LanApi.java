@@ -11,14 +11,16 @@ import org.json.JSONObject;
 public final class LanApi {
   public interface Opener { HttpURLConnection open(URL url) throws IOException; }
   public static final class Config {
-    public final String host, token; public final int port;
+    public final String host, token, pin, serverId, deviceId; public boolean secure(){return !pin.isEmpty();} public final int port;
     public Config(String host,int port,String token){
-      host=host.trim(); token=token.trim();
+      this(host,port,token,"","","");}
+    public Config(String host,int port,String token,String pin,String serverId,String deviceId){
+      this.pin=pin;this.serverId=serverId;this.deviceId=deviceId;host=host.trim(); token=token.trim();
       String[] a=host.split("\\.",-1); if(a.length!=4) throw new IllegalArgumentException(UiLex.s("请输入电脑的局域网 IPv4 地址"));
       int[] v=new int[4]; for(int i=0;i<4;i++){
         if(!a[i].matches("0|[1-9][0-9]{0,2}") || (v[i]=Integer.parseInt(a[i]))>255) throw new IllegalArgumentException(UiLex.s("无效 IPv4 地址"));
       }
-      if(!(v[0]==10 || v[0]==192 && v[1]==168 || v[0]==172 && v[1]>=16 && v[1]<=31)) throw new IllegalArgumentException(UiLex.s("仅允许 10.x、172.16–31.x、192.168.x 私网地址"));
+      if(!(secure() && v[0]==100 && v[1]>=64 && v[1]<=127 || v[0]==10 || v[0]==192 && v[1]==168 || v[0]==172 && v[1]>=16 && v[1]<=31)) throw new IllegalArgumentException(UiLex.s("仅允许 10.x、172.16–31.x、192.168.x 私网地址"));
       if(port<1 || port>65535) throw new IllegalArgumentException(UiLex.s("端口应为 1–65535"));
       if(!token.matches("[!-~]{16,256}")) throw new IllegalArgumentException(UiLex.s("请粘贴电脑显示的配对令牌（至少 16 位）"));
       this.host=host; this.port=port; this.token=token;
@@ -27,7 +29,14 @@ public final class LanApi {
   public static final class Fault extends IOException {
     public final int code; public Fault(int c,String m){super(m);code=c;}
   }
-  private final Config c; private final Opener opener;
+  private final Config c; private final Opener opener; private Runnable transportFailure,authorizationFailure,transportSuccess;
+  LanApi onUnauthorized(Runnable callback){authorizationFailure=callback;return this;}
+  private java.util.function.BooleanSupplier requestGuard=()->true;
+  static final class Cancelled extends IOException{Cancelled(){super(UiLex.english?"Request cancelled: connection or permission changed":"操作已取消：连接或授权已改变");}}
+  LanApi guarded(java.util.function.BooleanSupplier guard){java.util.function.BooleanSupplier before=requestGuard;requestGuard=()->before.getAsBoolean()&&guard.getAsBoolean();return this;}
+  private void ensureRequestCurrent()throws Cancelled{if(!requestGuard.getAsBoolean())throw new Cancelled();}
+   LanApi recoverWith(Runnable f){transportFailure=f;return this;}
+  LanApi onTransportSuccess(Runnable f){transportSuccess=f;return this;}
   public LanApi(Config c, Opener o){this.c=c;this.opener=o;}
   public JSONObject status() throws Exception {return request("/v1/status",null,null,null);}
   public void lux(float lux) throws Exception {
@@ -87,22 +96,22 @@ public final class LanApi {
   private JSONObject request(String path,byte[] body,File file,String fn) throws Exception {return request(path,body,file,fn,null);}
   private JSONObject request(String path,byte[] body,File file,String fn,String voiceTicket) throws Exception {
     if(voiceTicket!=null&&(!path.equals("/v2/voice")||!VoiceTarget.validTicket(voiceTicket)))throw new IllegalArgumentException(UiLex.s("无效语音目标"));
-    HttpURLConnection h=opener.open(new URL("http", c.host,c.port,path));
-    try {
-      h.setInstanceFollowRedirects(false);h.setUseCaches(false);h.setConnectTimeout(4000);h.setReadTimeout(path.equals("/v2/voice")?180000:file==null?5000:30000);
-      h.setRequestProperty("Authorization","Bearer "+c.token);h.setRequestProperty("Accept","application/json");if(voiceTicket!=null)h.setRequestProperty("X-Voice-Target",voiceTicket);
+    HttpURLConnection h=null;
+    try {ensureRequestCurrent();h=opener.open(new URL(c.secure()?"https":"http", c.host,c.port,path));
+      ensureRequestCurrent();h.setInstanceFollowRedirects(false);h.setUseCaches(false);h.setConnectTimeout(4000);h.setReadTimeout(path.equals("/v2/voice")?180000:file==null?5000:30000);
+      if(c.secure())h.setRequestProperty("X-Duolinks-Device",c.deviceId);h.setRequestProperty("Authorization","Bearer "+c.token);h.setRequestProperty("Accept","application/json");if(voiceTicket!=null)h.setRequestProperty("X-Voice-Target",voiceTicket);
       if(body!=null || file!=null){
         h.setRequestMethod("POST");h.setDoOutput(true);
         h.setRequestProperty("Content-Type",path.equals("/v2/voice")?"audio/wav":file==null?"application/json":"audio/mp4");
         h.setFixedLengthStreamingMode(file==null?(long)body.length:file.length());
         if(fn!=null)h.setRequestProperty("X-Filename",fn);
-        try(OutputStream out=h.getOutputStream()){
-          if(file==null)out.write(body); else try(InputStream in=new FileInputStream(file)){
-            byte[] buf=new byte[16384];for(int n;(n=in.read(buf))!=-1;)out.write(buf,0,n);
+        ensureRequestCurrent();try(OutputStream out=h.getOutputStream()){ensureRequestCurrent();
+          if(file==null){for(int start=0;start<body.length;start+=65536){ensureRequestCurrent();out.write(body,start,Math.min(65536,body.length-start));}} else try(InputStream in=new FileInputStream(file)){
+            byte[] buf=new byte[65536];for(int n;(n=in.read(buf))!=-1;){ensureRequestCurrent();out.write(buf,0,n);}
           }
         }
       }
-      int code=h.getResponseCode();
+      if(body==null&&file==null)ensureRequestCurrent();int code=h.getResponseCode();if(code==401&&authorizationFailure!=null)authorizationFailure.run();
       if(code!=200&&(path.startsWith("/v4/brightness")||path.equals("/v9/brightness/hold")))throw brightnessFault(h,code);
       if(code!=200&&path.startsWith("/v11/stats"))throw new Fault(code,code==401?UiLex.s("配对令牌不正确，请重新配对"):code==403?UiLex.s("电脑统计未开启或未授权手机查看"):code==404?UiLex.s("电脑端需要更新"):UiLex.s("统计请求失败（HTTP ")+code+"）");
       if(code!=200&&path.startsWith("/v10/apps/"))throw new Fault(code,code==401?UiLex.s("配对令牌不正确，请重新配对"):code==403?UiLex.s("电脑未授权应用目录或软件启动"):code==404?UiLex.s("找不到应用或电脑端需要更新"):code==409?UiLex.s("应用目录已更新，请重新搜索"):code==429?UiLex.s("请求过快，请稍后"):UiLex.s("应用目录请求失败（HTTP ")+code+"）");
@@ -110,8 +119,8 @@ public final class LanApi {
       try(InputStream in=h.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()){
         byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(out.size()+n>262144)throw new IOException(UiLex.s("响应过大"));out.write(b,0,n);}
         JSONObject j=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
-        if(!j.optBoolean("ok",false))throw new IOException(UiLex.s("电脑未确认接收"));return j;
+        if(!j.optBoolean("ok",false))throw new IOException(UiLex.s("电脑未确认接收"));if(transportSuccess!=null)transportSuccess.run();return j;
       }
-    }finally{h.disconnect();}
+    }catch(IOException e){if(!(e instanceof Fault)&&!(e instanceof Cancelled)&&transportFailure!=null)transportFailure.run();throw e;}finally{if(h!=null)h.disconnect();}
   }
 }

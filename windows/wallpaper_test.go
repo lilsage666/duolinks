@@ -84,3 +84,22 @@ func TestV34LegacyWarmthProfileValuesAndToggleCompatibility(t *testing.T) {
 		t.Fatal("legacy toggle changed profile or curve", st)
 	}
 }
+
+func TestAudit91SilkMotionMigration(t *testing.T) {
+	for _, c := range []struct {
+		old    string
+		pref   bool
+		want   string
+		motion bool
+	}{
+		{"dynamic", false, "dynamic", true}, {"static", true, "static", false},
+		{"silk", false, "static", false}, {"silk", true, "dynamic", true},
+		{"wallpaper", true, "wallpaper", true}, {"wallpaper", false, "wallpaper", false},
+		{"unknown", false, "static", false},
+	} {
+		m, p := resolveBackground91(c.old, c.pref)
+		if m != c.want || p != c.motion {
+			t.Fatal(c, m, p)
+		}
+	}
+}

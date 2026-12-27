@@ -177,6 +177,8 @@ func (e *ICoreWebView2Environment) CreateWebResourceResponse(content []byte, sta
 		if err != nil {
 			return nil, err
 		}
+		vt := *(*uintptr)(unsafe.Pointer(stream))
+		defer (*_IUnknownVtbl)(unsafe.Pointer(vt)).Release.Call(stream)
 	}
 
 	// Convert string 'uri' to *uint16

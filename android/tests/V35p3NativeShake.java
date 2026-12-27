@@ -4,7 +4,8 @@ import android.app.*;import android.content.*;import android.hardware.*;import a
 public class V35p3NativeShake{
  public static class Fake extends MainActivity{
   final List<String> paths=Collections.synchronizedList(new ArrayList<>());final List<JSONObject> payloads=Collections.synchronizedList(new ArrayList<>());
-  @Override LanApi motionApi(){return new LanApi(new LanApi.Config("192.168.1.2",8765,"test-only-shake-control"),u->new HttpURLConnection(u){ByteArrayOutputStream body=new ByteArrayOutputStream();public void connect(){}public void disconnect(){}public boolean usingProxy(){return false;}public OutputStream getOutputStream(){return body;}public int getResponseCode()throws IOException{paths.add(u.getPath());try{payloads.add(new JSONObject(body.toString()));}catch(Exception e){throw new IOException(e);}return 200;}public InputStream getInputStream(){return new ByteArrayInputStream("{\"ok\":true}".getBytes());}});}
+  @Override LanApi.Config motionConfig(){return new LanApi.Config("192.168.1.2",8765,"test-only-shake-control");}
+  @Override LanApi motionApi(LanApi.Config cfg){return new LanApi(cfg,u->new HttpURLConnection(u){ByteArrayOutputStream body=new ByteArrayOutputStream();public void connect(){}public void disconnect(){}public boolean usingProxy(){return false;}public OutputStream getOutputStream(){return body;}public int getResponseCode()throws IOException{paths.add(u.getPath());try{payloads.add(new JSONObject(body.toString()));}catch(Exception e){throw new IOException(e);}return 200;}public InputStream getInputStream(){return new ByteArrayInputStream("{\"ok\":true}".getBytes());}});}
  }
  ActivityController<Fake> c;Fake a;ShadowSensorManager sm;Sensor accel,gravity;
  void setup(boolean legacy)throws Exception{

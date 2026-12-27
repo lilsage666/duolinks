@@ -1,0 +1,66 @@
+[
+  {
+    "name": "topre",
+    "source": "https://freesound.org/people/grcekh/sounds/546033/",
+    "preview": "https://cdn.freesound.org/previews/546/546033_12206738-hq.mp3",
+    "license": "CC0-1.0",
+    "sha256": "a4cffe3b457f69b645b32da45e21dc6e83d8c520f4a27fd85618981e734297f3",
+    "author": "grcekh"
+  },
+  {
+    "name": "hako",
+    "source": "https://freesound.org/people/grcekh/sounds/546046/",
+    "preview": "https://cdn.freesound.org/previews/546/546046_12206738-hq.mp3",
+    "license": "CC0-1.0",
+    "sha256": "2cb91c4c1a4a68e5766211abdcd50b4513fd3e054913abbe733b02971771b426",
+    "author": "grcekh"
+  },
+  {
+    "name": "mechanical",
+    "source": "https://freesound.org/people/Feedbackdesignz/sounds/245716/",
+    "preview": "https://cdn.freesound.org/previews/245/245716_3601976-hq.mp3",
+    "license": "CC0-1.0",
+    "sha256": "77f11d7a4336befe4fea1b26604d847296f0a41663758c9d982d7ad48426b33a",
+    "author": "Feedbackdesignz"
+  },
+  {
+    "name": "switch",
+    "source": "https://freesound.org/people/sodaderz/sounds/570184/",
+    "preview": "https://cdn.freesound.org/previews/570/570184_12545106-hq.mp3",
+    "license": "CC0-1.0",
+    "sha256": "2995d97ee4eeefcf10cd6b2b6f8ec61ea189136fef30c94fa420071bd864a1e7",
+    "author": "sodaderz"
+  },
+  {
+    "name": "rotary",
+    "source": "https://freesound.org/people/loganzsound/sounds/774259/",
+    "preview": "https://cdn.freesound.org/previews/774/774259_16682330-hq.mp3",
+    "license": "CC0-1.0",
+    "sha256": "7927225e3116f2e2fcc46d8590f77501187ed598584fddcf8a2052b9d3074d8d",
+    "author": "loganzsound"
+  },
+  {
+    "name": "spring",
+    "source": "https://freesound.org/people/onehugeeye/sounds/511332/",
+    "preview": "https://cdn.freesound.org/previews/511/511332_562829-hq.mp3",
+    "license": "CC0-1.0",
+    "sha256": "5c343987d672456179ae8a4bc79a7b597b2cfffe3cfa0475ed10d92806b2e4f7",
+    "author": "onehugeeye"
+  },
+  {
+    "name": "wood",
+    "source": "https://freesound.org/people/onehugeeye/sounds/511327/",
+    "preview": "https://cdn.freesound.org/previews/511/511327_562829-hq.mp3",
+    "license": "CC0-1.0",
+    "sha256": "e6884c4aa3c2a21090c942ed9a76bd366b11c1d3486390fe27da58d29c36cc6b",
+    "author": "onehugeeye"
+  },
+  {
+    "name": "hinge",
+    "source": "https://freesound.org/people/chonkdonk/sounds/619819/",
+    "preview": "https://cdn.freesound.org/previews/619/619819_13093778-hq.mp3",
+    "license": "CC0-1.0",
+    "sha256": "25f5d8ecaa5ce1fe22deb4d9cc94c7c7d23d1f317d17aeb8cb34b75dffa9748a",
+    "author": "chonkdonk"
+  }
+]

@@ -28,6 +28,10 @@ type BrightnessHold struct {
 	Source, Until, DeadlineSource string
 	Created, Deadline             time.Time
 	ReturnAuto, Remote, Nightly   bool
+	// Persisted before the automatic nightly hardware operation; never
+	// authorizes replay. Readback alone can settle an interrupted transaction.
+	NightlyPending bool `json:",omitempty"`
+	PendingTarget  int  `json:",omitempty"`
 }
 type HoldView struct {
 	Version          int         `json:"version"`
@@ -51,11 +55,12 @@ type BrightnessModeV35 struct {
 
 func validStoredHold(h *BrightnessHold) bool {
 	return h != nil && h.Target >= 0 && h.Target <= 100 && h.DisplayID != "" && !h.Created.IsZero() &&
+		(!h.NightlyPending || h.Nightly && h.ReturnAuto && h.PendingTarget >= 20 && h.PendingTarget <= 100) &&
 		(h.Source == "current" || h.Source == "measure") && ((h.Until == "forever" && h.Deadline.IsZero()) ||
 		((h.Until == "duration" || h.Until == "sunrise" || h.Until == "sunset") && h.Deadline.After(h.Created) && h.Deadline.Sub(h.Created) <= 49*time.Hour))
 }
 func (a *App) freshHoldLightLocked(now time.Time) bool {
-	return a.alive && a.haveLux && len(a.readings) > 0 && !a.cal.Active && !a.recovery && now.Sub(a.lastSeen) >= 0 && now.Sub(a.lastSeen) <= holdReadingFresh && a.jumpSince.IsZero()
+	return a.alive && a.haveLux && !a.fusionLimited && len(a.readings) > 0 && !a.cal.Active && !a.recovery && now.Sub(a.lastSeen) >= 0 && now.Sub(a.lastSeen) <= holdReadingFresh && a.jumpSince.IsZero()
 }
 func (a *App) holdViewLocked(h *BrightnessHold, active bool, now time.Time) HoldView {
 	nplan := a.nightly
@@ -67,13 +72,16 @@ func (a *App) holdViewLocked(h *BrightnessHold, active bool, now time.Time) Hold
 	nplan.Status = "已关闭"
 	if nplan.Enabled {
 		nplan.Status = "已启用"
+		if a.nightly.Status != "" {
+			nplan.Status = a.nightly.Status
+		}
 		if nplan.DisplayID != "" && a.display.ID != nplan.DisplayID {
 			nplan.Status = "等待原显示器"
 		} else if nplan.Remote && !a.manualPermission {
 			nplan.Status = "等待调光授权"
 		} else if !a.alive {
 			nplan.Status = "等待服务启动"
-		} else if nplan.Mode == "solar" {
+		} else if nplan.Mode == "solar" && nplan.Status == "已启用" {
 			warm := defaultWarmth()
 			if a.warmth != nil {
 				warm = a.warmth.status(false).WarmthProfile
@@ -271,6 +279,9 @@ func (a *App) applyHold(token string, p HoldRequest) (HoldView, int, error) {
 		return zero, 400, e
 	}
 	q, step, set, id := a.queryFn, a.stepFn, a.singleSetFn, a.display.ID
+	if a.exactStepFn != nil {
+		step = a.exactStepFn
+	}
 	serial := a.manualSerial
 	a.mu.Unlock()
 	observed, e := q()
@@ -301,6 +312,14 @@ func (a *App) applyHold(token string, p HoldRequest) (HoldView, int, error) {
 			return zero, 409, errNoFreshLight
 		}
 		// Use the current trustworthy fused reading, not the previous EMA tail.
+		lo, hi, ok := a.offsets.bounds(a.min, a.max)
+		if !ok {
+			lo, hi, _ = BrightnessOffsets{}.bounds(a.min, a.max)
+		}
+		if _, reachable := boundedLevels092(observed.Levels, lo, hi); !reachable {
+			a.mu.Unlock()
+			return zero, 409, errors.New("当前范围无可达亮度档位")
+		}
 		n = a.recommendLuxLocked(a.lastLux)
 	}
 	h := &BrightnessHold{Target: n, DisplayID: id, Source: p.Source, Until: p.Until, DeadlineSource: source, Created: now, Deadline: deadline, ReturnAuto: *p.ReturnAuto, Remote: token != ""}
@@ -383,7 +402,53 @@ func (a *App) expireHoldLocked(now time.Time) {
 	if !a.alive || !a.brightnessCapableLocked() {
 		return
 	}
-	if a.display.ID != h.DisplayID || *a.display.Actual != h.Target {
+	if a.display.ID != h.DisplayID {
+		if h.NightlyPending {
+			a.nightly.Status = "显示器已改变；每晚锁定已安全暂停"
+		}
+		_ = a.commitHoldModeLocked(false, nil)
+		return
+	}
+	// If the scheduled operation was interrupted, inspect only: never reissue
+	// the old target. A confirmed pre-write value can return to the prior auto
+	// mode; a confirmed intended value is safely held until the deadline.
+	if h.NightlyPending {
+		if now.Before(h.Created) {
+			a.nightly.Status = "系统时间已改变；每晚锁定已安全暂停"
+			_ = a.commitHoldModeLocked(false, nil)
+			return
+		}
+		actual := *a.display.Actual
+		if actual < 0 || actual > 100 {
+			return
+		}
+		if actual == h.Target && actual != h.PendingTarget {
+			if !a.freshHoldLightLocked(now) || h.Remote && !a.manualPermission {
+				return
+			}
+			if a.commitHoldModeLocked(true, nil) == nil {
+				a.nightly.Status = "每晚锁定未成功；已恢复自动"
+			}
+			return
+		}
+		if actual != h.PendingTarget {
+			// A different value may be an external/manual adjustment. Do not
+			// silently overwrite it or later switch it back to automatic.
+			a.nightly.Status = "亮度已改变；请手动恢复自动"
+			_ = a.commitHoldModeLocked(false, nil)
+			return
+		}
+		next := *h
+		next.Target = actual
+		next.NightlyPending = false
+		next.PendingTarget = 0
+		if a.commitHoldModeLocked(false, &next) != nil {
+			return
+		}
+		a.nightly.Status = ""
+		h = a.hold
+	}
+	if *a.display.Actual != h.Target {
 		_ = a.commitHoldModeLocked(false, nil)
 		return
 	}

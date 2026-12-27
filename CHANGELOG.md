@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.91.0
+
+This public release consolidates Windows development build **0.92.5** and Android development build **0.92.4** with the final release UI refinements. The public version number is unified; prior version history and user settings are retained.
+
+- Secure QR/manual-invitation pairing and TLS identity verification, with separate authorization for up to two phones and bounded LAN rediscovery or manual address fallback after an address change. Legacy migration is explicit.
+- Improved connection stability: Android reuses connections on the same network; synchronization delay is distinguished from disconnection. Windows releases idle TLS sessions sooner while retaining identity verification and connection limits, and slow system metadata no longer blocks heartbeats. Recovery still depends on network reachability and Android background policies.
+- Primary-phone selection for lighting, automatic warmth and Away mode; either authorized device can use the Workbench. Opt-in per-device statistics, union counts without double-counting and an observed PC-idle estimate.
+- Capability-based Windows brightness routing (exact active internal WMI or eligible external DDC/CI), confirmed readback and safer driver-failure recovery. Multi-output/ambiguous display configurations pause writes; HDR/unsupported color configurations restrict warmth.
+- Read-only compatibility diagnostics, a redacted local log preview and explicit copy/save. Incompatible legacy display-recovery records may be discarded by explicit local confirmation without changing physical brightness.
+- Refined Lighting layout and mode selectors, grouped per-device permissions, a new default Android Workbench layout, configurable tiles, local Simplified Chinese transcription and a separate native app-voice shortcut.
+- Silk wallpaper with optional animation, adaptive always-on display, more natural lamp movement and volumetric light. Real CC0 keyboard and physical Foley recordings, with sound level and haptics controls.
+
+**中文摘要：** 本次公开版本统一为 v0.91.0，纳入 Windows 内部迭代 0.92.5、Android 内部迭代 0.92.4 及最终界面细节。主要更新为 TLS 二维码安全配对、双手机独立授权与主设备光照/离席、后台重连、独立兼容性只读诊断和脱敏日志、WMI/DDC/CI 调光安全修复、暖光与亮度管理、工作台默认模板、实录音效、台灯体积光及常亮显示优化。既有配置与旧历史保留。未承诺所有物理显示器、HDR、多屏、手机光感或厂商后台策略均兼容。
+
 ## v0.90.1
 
 - English and Simplified Chinese interfaces. Windows and Android follow their respective system display languages by default. Each device can override this in Settings.

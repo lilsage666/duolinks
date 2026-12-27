@@ -83,6 +83,11 @@ func (a *App) presenceHTTP(w http.ResponseWriter, r *http.Request, tok string, g
 		fail(w, 403, "connection changed")
 		return
 	}
+	if actor, ok := actorOf91(r); ok && !actor.Primary {
+		a.mu.Unlock()
+		reply(w, 200, map[string]any{"ok": true})
+		return
+	}
 	now := a.clock()
 	a.peer.mark(now)
 	v := a.presence
@@ -212,6 +217,9 @@ func (a *App) presenceHardwareTick() bool {
 	p := a.presence
 	now := a.clock()
 	q, step, single, save := a.queryFn, a.stepFn, a.singleSetFn, a.savePresenceRecovery
+	if a.exactStepFn != nil {
+		step = a.exactStepFn
+	}
 	due := now.Sub(p.LastDimCheck) >= rampInterval
 	if p.Active && p.DimBlocked {
 		a.mu.Unlock()
@@ -301,6 +309,11 @@ func (a *App) presenceHardwareTick() bool {
 			return false
 		}
 		id, n := rec.ID, rec.Original
+		if !exactLevel092(n, d.Levels) {
+			a.presence.Message = "原亮度档位不可达，未改变亮度"
+			a.mu.Unlock()
+			return true
+		}
 		a.mu.Unlock()
 		var obs DisplayState
 		if step != nil {
@@ -344,7 +357,14 @@ func (a *App) presenceHardwareTick() bool {
 		rec = &PresenceRecovery{ID: d.ID, Original: *d.Actual, LastDim: *d.Actual, Auto: a.auto}
 	}
 	goal := int(clamp(float64(rec.Original-a.presence.Config.DimPercent), 20, 100))
-	goal = supportedTarget(goal, 20, rec.Original, d.Levels)
+	levels, reachable := boundedLevels092(d.Levels, 20, rec.Original)
+	if !reachable {
+		a.presence.DimBlocked = true
+		a.presence.Message = "当前显示器无可达降低档位"
+		a.mu.Unlock()
+		return true
+	}
+	goal = supportedTarget(goal, 20, rec.Original, levels)
 	if *d.Actual <= goal {
 		if a.presence.Recovery == nil {
 			a.presence.DimBlocked = true
@@ -352,7 +372,7 @@ func (a *App) presenceHardwareTick() bool {
 		a.mu.Unlock()
 		return true
 	}
-	n, ok := nextRampStep(*d.Actual, goal, rampInterval/2, d.Levels)
+	n, ok := nextRampStep(*d.Actual, goal, rampInterval/2, levels)
 	if !ok {
 		n = goal
 	} // a coarse supported driver can skip to the unique attainable level

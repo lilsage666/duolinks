@@ -1,0 +1,3 @@
+# Preserve bytes of the verified platform release source archives.
+windows/** -text
+android/** -text

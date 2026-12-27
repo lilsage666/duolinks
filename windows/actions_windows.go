@@ -178,8 +178,8 @@ func dispatchAction(h uintptr, a Action) error {
 	case "key":
 		return keyTo(h, a.Value)
 	case "mouse":
-		if focused(h) == 0 {
-			return errors.New("目标不在前台")
+		if focused(h) == 0 || !sessionCanOperate() || !modifiersClear() {
+			return errors.New("目标不在安全前台或修饰键按住")
 		}
 		var p point
 		r, _, _ := u32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&p)))
@@ -192,20 +192,12 @@ func dispatchAction(h uintptr, a Action) error {
 		if root != h || focused(h) == 0 {
 			return errors.New("鼠标不在绑定窗口内")
 		}
-		var flags uint32
-		switch a.Value {
-		case "left":
-			flags = 2
-		case "right":
-			flags = 8
-		case "middle":
-			flags = 32
-		default:
-			return errors.New("unknown mouse action")
+		var q point
+		r, _, _ = u32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&q)))
+		if r == 0 || q != p || focused(h) == 0 || !sessionCanOperate() || !modifiersClear() {
+			return errors.New("鼠标或前台已改变")
 		}
-		u32.NewProc("mouse_event").Call(uintptr(flags), 0, 0, 0, 0)
-		u32.NewProc("mouse_event").Call(uintptr(flags<<1), 0, 0, 0, 0)
-		return nil
+		return sendMouseClick91(a.Value)
 	}
 	return errors.New("unknown action")
 }

@@ -2,9 +2,11 @@
 
 # duolinks
 
-[简体中文](README.zh-CN.md) · v0.90.1
+[简体中文](README.zh-CN.md) · v0.91.0
 
-duolinks uses your phone’s light sensor to adjust Windows display brightness over a local network. It also turns your phone into a customizable shortcut pad. No ADB or USB cable is needed for everyday use.
+**An Android light sensor and a shortcut pad for your Windows desk.**
+
+Place your phone next to your monitor. duolinks can follow the light in the room, while the same phone gives you quick access to apps, media controls, screenshots, shortcuts and voice input. Everyday control runs over a local network, without ADB or a USB cable.
 
 ## Screenshots
 
@@ -21,7 +23,7 @@ duolinks uses your phone’s light sensor to adjust Windows display brightness o
   <img src="docs/media/android-ambient.png" width="225" alt="Android always-on display" />
 </p>
 
-Screenshots use the actual app interface with example data: isolated Chromium for Windows and an API 35 Android native UI simulation (not a physical phone; the always-on preview uses its fallback image).
+Screenshots are from earlier builds of the actual interfaces and use example data; newer releases refine the layout and control menus. They were captured in isolated Chromium for Windows and an API 35 Android native UI simulation (not a physical phone; the always-on preview uses its fallback image).
 
 ## The desk lamp
 
@@ -35,56 +37,67 @@ Screenshots use the actual app interface with example data: isolated Chromium fo
 
 There is also a 1% chance of a hidden startup easter egg.
 
-## Features
+## What you can do
 
-- **Brightness:** Automatic or manual adjustment, calibration, timed locks and nightly rules. When two sensors are available and enabled, the higher valid reading is used.
-- **Warmth:** Manual, day/night or automatic ambient-light adjustment. Warmth is an application setting, not a measured color temperature.
-- **Workbench:** Arrange shortcut tiles for the active window, apps, screenshots, volume and keyboard controls. Optional PC-local voice transcription can enter text into the active window without submitting it.
-- **Always-on display:** Interactive 3D lamp and shortcuts. Dimming and pixel shifting help reduce burn-in risk but cannot guarantee prevention.
-- **Statistics:** Opt-in daily light and PC activity history, plus estimated phone-use overlap. Missing data is not counted as zero.
-- **Language:** English and Simplified Chinese. Each app follows its own system language by default, with a manual override in Settings. This does not change the voice transcription language.
+- **Lighting:** See live ambient light, recommended and actual display brightness. Use automatic or manual control, calibration, offsets, timed locks or a nightly lock. With two valid enabled light sensors on one phone, duolinks uses the higher reading.
+- **Warmth:** Choose manual, day/night, or automatic ambient-light adjustment. Regional sunrise/sunset can be synchronized if you enable it. Warmth is an application percentage, not a measured color temperature.
+- **Two phones:** Pair up to two phones independently. Choose the primary phone on Windows for lighting and Away mode. Both phones can use the Workbench according to their own permissions.
+- **Workbench:** A ready-to-use phone layout for navigation, voice, screenshots, Windows key, media and volume. Add or remove tiles, rearrange them, change individual sizes, launch apps or groups of apps, and optionally bind shake gestures. Existing customized layouts are preserved.
+- **Voice:** Optional PC-local speech recognition enters text into the selected foreground app without automatically submitting it. The separate app-voice shortcut can invoke a supported foreground app's native voice input.
+- **Desk display:** An interactive 3D lamp with a soft volumetric light beam, physical click/spring/hinge Foley and a low-light always-on interface that retains shortcuts. Brightness can follow room light; pixel shifting helps reduce burn-in risk but cannot guarantee prevention.
+- **Statistics:** Opt-in daily light and PC usage charts. Each phone's activity is counted separately, and overlapping phone time is counted once in the combined total. PC idle time is an additional estimate, not a productivity measurement. Missing data is not zero.
+- **Language:** English and Simplified Chinese. Each device follows its own system language by default, with a manual override in Settings. Interface language does not change transcription output.
 
 ### Away mode
 
-Enable this separately on the paired phone and PC. If the phone stays unlocked with duolinks in the background and the PC is idle for one minute, Windows shows a translucent background and can dim the display. Moving the mouse, using the keyboard, or leaving that phone state brings the desktop back. The feature uses presence heartbeats; it does not monitor which app is open or require a motion gesture.
+Enable it on the paired devices. If the selected primary phone stays unlocked with duolinks in the background and the PC is idle for a minute, Windows can display a translucent background and lower brightness. PC input or the phone leaving that state restores the desktop. This uses presence signals rather than recording which apps are open or requiring a pickup gesture.
+
+### Compatibility diagnostics
+
+On Windows, open Settings → Device compatibility. The read-only check reports active display routes, monitor/driver information, WMI/DDC/CI brightness availability, SDR/HDR and color capability, connection state and permissions. Generate a locally redacted report, then review, copy or save it yourself. Diagnostics do not perform brightness or gamma write tests and do not upload the report automatically.
 
 ## Getting started
 
-1. Connect both devices to a **trusted private network** and start the Windows LAN service.
-2. Enter the PC address and pairing token on Android (default port **8765**).
-3. Grant just the controls you want on Windows, then calibrate brightness or add Workbench shortcuts.
+1. Connect the Windows PC and Android phone to the same **trusted private network**. Start the Windows LAN service.
+2. On Windows select **Connection → Pair a new phone** to create an invitation. Scan the QR code or paste the invitation in the Android connection page, then confirm the PC identity and phone name. The invitation is short-lived and single-use.
+3. On Windows enable only the permissions you want each phone to have. Pair a second phone separately and choose which one supplies the desktop's light readings.
+4. Open Lighting, calibrate a supported display if needed, or start using the Workbench.
 
-Pairing alone does not grant remote-control permissions.
+New pairings verify the PC's saved public key over TLS (default TCP **8766**). If its private LAN address changes, the app can attempt local rediscovery (UDP **48765**) or reconnect using a manually entered reachable address without giving up identity verification. Connections reuse the active network where possible. The status distinguishes a delayed synchronization from an actual disconnect, and diagnostics offer a fixed reason rather than raw network data. Reconnection still depends on the phone's background policy and reachability. Local discovery is not internet relay. Older HTTP pairings (TCP **8765**) need explicit migration to secure pairing; they do not automatically share new device grants.
+
+Pairing alone does not grant remote-control permissions. Do not share invitations or forward service ports to the internet.
 
 ## How it works
 
 ```mermaid
 flowchart TD
-  A["Android light sensor"] --> B["Lux over authenticated LAN HTTP"]
+  A["Primary Android phone · fresh lux"] --> B["Pinned TLS connection · trusted LAN"]
   B --> C{"Windows brightness mode"}
-  C -->|"Automatic"| D["Map fresh lux through calibration profile"]
+  C -->|"Automatic"| D["Map valid lux through calibration profile"]
   C -->|"Manual or locked"| E["Keep chosen level"]
-  D --> F["Adjust supported display"]
-  F --> G["Return actual brightness to Android"]
+  D --> F["Adjust an eligible active display"]
+  F --> G["Return confirmed display state"]
   E --> G
-  H["Android Workbench"] --> I["Check action and permission"]
-  I -->|"Allowed"| J["Run on Windows"]
+  H["Either paired phone · Workbench"] --> I["Verify device and action permission"]
+  I -->|"Allowed"| J["Run the requested action on Windows"]
 ```
 
 ## Build
 
-- Windows: 64-bit Windows, Go and Microsoft Edge WebView2 Runtime. From `windows/`, run `build-windows.cmd`.
-- Android: Android 8.0 (API 26) or later. From `android/`, run `gradle :app:assembleDebug` with the required Android SDK and Java tools.
+- Windows: Windows 10/11 x64, Go 1.23 or newer and Microsoft Edge WebView2 Runtime. From `windows/`, run `build-windows.cmd`. The source includes pinned SDK loader binaries and vendored Go dependencies.
+- Android: Android 8.0 (API 26) or later. From `android/`, run `gradle :app:assembleDebug` with the SDK and Java tools specified in the guide.
 
-See the [build guide](docs/BUILD.md), [Windows source](windows/) and [Android source](android/README.md) for the exact prerequisites and commands. No signing keys are included. Android updates require the same signing identity as the installed app; Windows binaries do not have a publicly trusted Authenticode signature.
+See the [build guide](docs/BUILD.md), [Windows source](windows/README.md) and [Android source](android/README.md). No signing keys are included. Android updates require the same signing identity as the installed app. Windows executables do not carry a publicly trusted Authenticode signature.
 
-## Notes
+## Compatibility and safety
 
-- Brightness, warmth, sensor availability, hotspot connectivity and background behavior depend on hardware, drivers and Android vendor policies. DDC/CI may need to be enabled for external monitors. Physical device compatibility still needs testing.
-- The LAN connection is **HTTP, not encrypted**. Keep the pairing token private. Never forward the service port or expose it to the internet. [Security](SECURITY.md)
+- Brightness uses WMI for a confirmed active internal display or DDC/CI for an eligible external monitor with readable capabilities and range. Some monitors require enabling DDC/CI. Multiple active outputs, virtual or ambiguous displays pause hardware writes; read-only diagnostics do not prove future write support. Failed or unconfirmed writes may pause control for safety.
+- Warmth requires a suitable confirmed single-display SDR/GDI gamma configuration. HDR and other unsupported color configurations can restrict it. This is not a medical feature or a calibrated color-temperature meter.
+- Sensor availability, hotspots/VPN discovery, Android background service behavior and always-on display depend on hardware and vendor policies. A rear sensor is useful only if Android exposes it. Automated tests are not evidence of universal physical-device compatibility.
+- Use only trusted private networks; legacy HTTP is unencrypted. See [Security](SECURITY.md) and [multi-device pairing details](windows/MULTIDEVICE.md).
 
 [Protocol](docs/PROTOCOL.md) · [Changelog](CHANGELOG.md) · [Source checksums](SOURCE-SHA256.txt)
 
 ## Licensing
 
-Third-party licenses are included with their respective components. No project-wide open-source license has been selected for the original duolinks code.
+Third-party licenses and CC0 recordings' source notices accompany their components. No project-wide open-source license has been selected for the original duolinks code.

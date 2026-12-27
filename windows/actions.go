@@ -15,11 +15,28 @@ type Action struct {
 }
 
 func (a *App) actionsHTTP(w http.ResponseWriter, r *http.Request, tok string) {
+	var p struct {
+		ID string `json:"id"`
+	}
+	if r.Method == "POST" {
+		if !smallJSON(w, r, &p) {
+			return
+		}
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	enabled := a.alive && a.remote && a.actionEnabled && a.token == tok
 	if r.Method == "GET" && r.URL.Path == "/v2/actions" {
 		list := append([]Action{}, a.actions...)
+		if actor, ok := actorOf91(r); ok {
+			f := []Action{}
+			for _, v := range list {
+				if allowsAction91(actor.Grants, v) {
+					f = append(f, v)
+				}
+			}
+			list = f
+		}
 		reply(w, 200, map[string]any{"ok": true, "actions": list, "enabled": enabled})
 		return
 	}
@@ -31,12 +48,6 @@ func (a *App) actionsHTTP(w http.ResponseWriter, r *http.Request, tok string) {
 		fail(w, 403, "actions disabled")
 		return
 	}
-	var p struct {
-		ID string `json:"id"`
-	}
-	if !smallJSON(w, r, &p) {
-		return
-	}
 	var selected *Action
 	for i := range a.actions {
 		if a.actions[i].ID == p.ID {
@@ -46,6 +57,10 @@ func (a *App) actionsHTTP(w http.ResponseWriter, r *http.Request, tok string) {
 	}
 	if selected == nil {
 		fail(w, 404, "unknown action")
+		return
+	}
+	if actor, ok := actorOf91(r); ok && !allowsAction91(actor.Grants, *selected) {
+		fail(w, 403, "device action not authorized")
 		return
 	}
 	if selected.Kind == "launch" && !a.launchEnabled {

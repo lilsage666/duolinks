@@ -59,6 +59,7 @@ func initLightPrefs() {
 	app.queryFn = hardwareRead
 	app.singleSetFn = hardwareSingleSet
 	app.stepFn = hardwareRampStep
+	app.exactStepFn = func(id string, n int) (DisplayState, error) { return hardwareRampStep092(id, n, true) }
 	var cfg lightPrefs
 	if loadLocalJSON("light-v5.json", &cfg) && cfg.Dark >= 0 && cfg.Bright > cfg.Dark && cfg.Bright <= 1e6 && bounded(cfg.Room, 96) {
 		app.darkLux = cfg.Dark

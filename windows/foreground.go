@@ -40,13 +40,13 @@ func cleanAppName(s string) string {
 }
 
 type VoiceTicket struct {
-	ID, Token string
-	Binding   uint64
-	Target    ForegroundTarget
-	Expiry    time.Time
-	consumed  bool
-	changed   atomic.Bool
-	done      chan struct{}
+	ID, Token, Device91 string
+	Binding             uint64
+	Target              ForegroundTarget
+	Expiry              time.Time
+	consumed            bool
+	changed             atomic.Bool
+	done                chan struct{}
 }
 
 func (a *App) cancelVoiceTicketLocked() {
@@ -94,6 +94,14 @@ func (a *App) voiceTargetHTTP(w http.ResponseWriter, r *http.Request, tok string
 		fail(w, 409, "foreground unavailable")
 		return
 	}
+	// One microphone/foreground insertion transaction at a time. A second
+	// authenticated phone must not silently replace another phone's ticket.
+	// Same-device retry can replace an unused ticket (e.g. recording canceled).
+	if a.voiceTargetBusy91Locked(actorID91(r), time.Now()) {
+		a.mu.Unlock()
+		fail(w, 409, "语音输入正在使用，请稍后重试")
+		return
+	}
 	bind := a.binding
 	f, ok := a.foregroundFn()
 	if !ok || !f.valid() {
@@ -113,12 +121,23 @@ func (a *App) voiceTargetHTTP(w http.ResponseWriter, r *http.Request, tok string
 		return
 	}
 	a.cancelVoiceTicketLocked()
-	t := &VoiceTicket{ID: id, Token: tok, Binding: bind, Target: f, Expiry: time.Now().Add(120 * time.Second), done: make(chan struct{})}
+	t := &VoiceTicket{Device91: actorID91(r), ID: id, Token: tok, Binding: bind, Target: f, Expiry: time.Now().Add(120 * time.Second), done: make(chan struct{})}
 	a.voiceTicket = t
 	a.mu.Unlock()
 	// Watch from recording start, not just upload start; any change is sticky.
 	go a.watchVoiceTicket(t)
 	reply(w, 200, map[string]any{"ok": true, "ticket": id, "target": cleanAppName(f.AppName)})
+}
+func (a *App) voiceTargetBusy91Locked(device string, now time.Time) bool {
+	if len(a.audioBusy) > 0 {
+		return true
+	}
+	t := a.voiceTicket
+	if t == nil {
+		return false
+	}
+	// consumed is set before the upload acquires audioBusy; guard that gap.
+	return t.consumed || (t.Device91 != device && !t.changed.Load() && now.Before(t.Expiry))
 }
 func (a *App) ticketStillArmedLocked(t *VoiceTicket) bool {
 	return a.alive && a.remote && a.followForeground && a.token == t.Token && a.binding == t.Binding && a.voiceTicket == t && !a.cal.Active && !a.recovery

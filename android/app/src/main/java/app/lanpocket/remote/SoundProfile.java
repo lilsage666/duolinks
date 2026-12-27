@@ -1,7 +1,7 @@
 package app.lanpocket.remote;
 final class SoundProfile {
  static final String[] IDS={"thock","clack","tactile","clicky","off"};
- static final String[] LABELS={"低沉键音","清脆键音","段落键音","点击键音","关闭"};
+ static final String[] LABELS={"Topre · 闷润","机械轴 · 清脆","段落键音","点击键音","关闭"};
  static int index(String id){for(int i=0;i<IDS.length;i++)if(IDS[i].equals(id))return i;return 2;}
  static String normalize(String id){return IDS[index(id)];}
  static boolean allows(String id,boolean visible,boolean microphone,boolean systemAudible){return !"off".equals(normalize(id))&&visible&&!microphone&&systemAudible;}

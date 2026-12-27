@@ -1,0 +1,13 @@
+package app.lanpocket.remote;
+import android.app.*;import android.content.*;import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.*;import org.robolectric.android.controller.ActivityController;import java.io.*;import java.util.*;
+@RunWith(RobolectricTestRunner.class) @Config(sdk=35,application=Application.class) @LooperMode(LooperMode.Mode.PAUSED)
+public class V0916SoundNative {
+ public static class Fake extends MainActivity{@Override void poll(){} @Override void fetchActions(){} @Override void fetchWorkbench(boolean b){}}
+ @Test public void exactRealSampleResourcesAndEventMapping()throws Exception{
+  Context c=RuntimeEnvironment.getApplication();Set<Integer> a=new HashSet<>(),b=new HashSet<>();for(int i=0;i<5;i++){String cue=UiEffects.FOLEY[i];int ai=UiEffects.sampleIndex(cue,"thock"),bi=UiEffects.sampleIndex(cue,"clack");Assert.assertEquals(5+i,ai);Assert.assertEquals(5+UiEffects.FOLEY.length+i,bi);a.add(ai);b.add(bi);Assert.assertNotEquals(ai,bi);for(String name:new String[]{cue,"b_"+cue}){int res=c.getResources().getIdentifier(name,"raw",c.getPackageName());Assert.assertNotEquals(0,res);try(InputStream in=c.getResources().openRawResource(res)){byte[] header=new byte[12];Assert.assertEquals(12,in.read(header));Assert.assertEquals("RIFF",new String(header,0,4,java.nio.charset.StandardCharsets.US_ASCII));Assert.assertEquals("WAVE",new String(header,8,4,java.nio.charset.StandardCharsets.US_ASCII));}}Assert.assertEquals(-1,UiEffects.sampleIndex(cue,"off"));Assert.assertNotNull(UiEffects.pattern(cue));}
+  Assert.assertEquals(5,a.size());Assert.assertEquals(5,b.size());Assert.assertTrue(Collections.disjoint(a,b));for(int i=5;i<UiEffects.FOLEY.length;i++){String cue=UiEffects.FOLEY[i];Assert.assertEquals(5+i,UiEffects.sampleIndex(cue,"thock"));Assert.assertEquals(5+i,UiEffects.sampleIndex(cue,"clack"));Assert.assertEquals(-1,UiEffects.sampleIndex(cue,"off"));Assert.assertNotEquals(0,c.getResources().getIdentifier(cue,"raw",c.getPackageName()));}
+ }
+ @Test public void newDefaultAAndExistingChoiceNotOverridden(){
+  ActivityController<Fake> c=Robolectric.buildActivity(Fake.class);Fake a=c.get();a.getPreferences(0).edit().clear().putBoolean("launch_entrance",false).commit();c.create().start().resume().visible();Assert.assertEquals("thock",a.soundProfile);a.getPreferences(0).edit().putString("sound_profile","clack").commit();c.pause().stop().destroy();ActivityController<Fake> n=Robolectric.buildActivity(Fake.class);n.create().start().resume().visible();Assert.assertEquals("clack",n.get().soundProfile);n.pause().stop().destroy();
+ }
+}

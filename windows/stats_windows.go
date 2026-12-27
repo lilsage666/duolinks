@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+	"unsafe"
 )
 
 func initStats() {
@@ -28,6 +29,21 @@ func initStats() {
 		}
 	}
 }
+
+// QueryUnbiasedInterruptTime excludes sleep/hibernation. Compare it with the
+// interrupt-inclusive monotonic tick clock, and fail closed if unavailable.
+func statsAwakeClocks() (awake, full uint64, ok bool) {
+	proc := k32.NewProc("QueryUnbiasedInterruptTime")
+	if proc.Find() != nil {
+		return 0, 0, false
+	}
+	r, _, _ := proc.Call(uintptr(unsafe.Pointer(&awake)))
+	if r == 0 {
+		return 0, 0, false
+	}
+	ticks, _, _ := k32.NewProc("GetTickCount64").Call()
+	return awake, uint64(ticks) * 10000, true
+}
 func startStatsRuntime() func() {
 	if qaReadOnly {
 		return func() {}
@@ -38,17 +54,25 @@ func startStatsRuntime() func() {
 		defer close(ended)
 		t := time.NewTicker(time.Second)
 		defer t.Stop()
+		var prevAwake, prevFull uint64
+		var prevOK bool
 		for {
 			select {
 			case <-done:
 				return
-			case now := <-t.C:
+			case <-t.C:
+				now := time.Now()
 				if !app.stats.status(true).Enabled {
+					prevOK = false
 					if now.Second() == 0 {
 						app.stats.retain(now)
 					}
 					continue
 				}
+				awake, full, clockOK := statsAwakeClocks()
+				continuous := clockOK && prevOK && awake >= prevAwake && full >= prevFull &&
+					statsContinuousAwake(awake-prevAwake, full-prevFull)
+				prevAwake, prevFull, prevOK = awake, full, clockOK
 				safe := sessionCanOperate()
 				idle, ok := pcIdle()
 				active := safe && ok && idle < statsActiveIdle
@@ -61,7 +85,7 @@ func startStatsRuntime() func() {
 					lux = &v
 				}
 				app.mu.Unlock()
-				app.stats.tick(now, safe, active, alive, lux, at)
+				app.stats.tickObserved(now, safe, active, alive, lux, at, ok && clockOK, idle >= statsActiveIdle, continuous)
 			}
 		}
 	}()

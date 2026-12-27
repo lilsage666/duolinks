@@ -27,6 +27,8 @@ func newToken() (string, error) {
 }
 
 type App struct {
+	gate91                         sync.RWMutex
+	multi91                        *devices91
 	appVoiceConfig                 AppVoiceConfig
 	appVoiceFn                     func(ForegroundTarget, string, string) error
 	nativeVoicePending             bool
@@ -65,6 +67,7 @@ type App struct {
 	rampDisplay                    string
 	rampTarget                     int
 	stepFn                         func(string, int) (DisplayState, error)
+	exactStepFn                    func(string, int) (DisplayState, error)
 	offsets                        BrightnessOffsets
 	manualPermission               bool
 	lastManual                     time.Time
@@ -112,6 +115,7 @@ type App struct {
 	brightness, info, lastAudio    string
 	pending                        float64
 	voiceReady                     func() bool
+	statusMetadata                 *statusMetadata091
 	voiceFn                        func(context.Context, string) (string, error)
 	focusFn                        func(uintptr) uintptr
 	insertFn                       func(uintptr, uintptr, string) error
@@ -170,10 +174,10 @@ func smallJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	}
 	return true
 }
-func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (a *App) serveLegacy91(w http.ResponseWriter, r *http.Request) {
 	host, _, e := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
-	if e != nil || (!privateIP(ip) && !ip.IsLoopback()) {
+	if e != nil || (!privateIP(ip) && !ip.IsLoopback() && !(r.TLS != nil && securePrivateIP91(ip))) {
 		fail(w, 403, "LAN only")
 		return
 	}
@@ -213,21 +217,58 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 403, "connection changed")
 			return
 		}
-		a.peer.mark(a.clock())
+		actor, scoped := actorOf91(r)
+		if !scoped || actor.Primary {
+			a.peer.mark(a.clock())
+		}
 		on := a.remote
 		catalogSupported := a.catalog.Provider != nil
 		catalogEnabled := a.catalogAllowedLocked(tok, false)
-		follow, nameFn := a.followForeground, a.foregroundNameFn
+		follow := a.followForeground
 		light := a.lightStatusLocked(a.clock())
 		presence := a.presenceStatusLocked()
 		warmth := a.warmth.status(a.alive && a.manualPermission)
 		solar := a.solar.status(a.clock(), warmth.WarmthProfile)
+		statsView := a.stats.status(true)
+		var deviceView any
+		if scoped {
+			deviceView = map[string]any{"id": actor.ID, "primary": actor.Primary, "grants": actor.Grants}
+			on = on && actor.Grants.Remote
+			catalogEnabled = catalogEnabled && actor.Grants.Catalog
+			statsView.RemoteEnabled = statsView.RemoteEnabled && actor.Grants.Stats
+			light.ManualEnabled = light.ManualEnabled && actor.Primary && actor.Grants.Brightness
+			warmth.RemoteEnabled = warmth.RemoteEnabled && actor.Primary && actor.Grants.Brightness
+			if !actor.Primary || !actor.Grants.Brightness {
+				solar = SolarStatus{}
+			}
+
+			if !actor.Primary {
+				light.Lux = nil
+				light.SensorCount = 0
+				light.Readings = nil
+				light.Recommended = nil
+				light.FusionSource = ""
+				light.FusionReason = ""
+				light.RoomID = ""
+				light.Comfort = unknownComfort()
+				light.LowLight = false
+				presence = PresenceStatus{}
+				if l := a.multi91.live[actor.ID]; l != nil && len(l.rows) > 0 && a.clock().Sub(l.lightAt) < 12*time.Second {
+					v := fuseWinner(l.rows, l.room, l.mode)
+					light.Lux = &v.Lux
+					light.SensorCount = len(l.rows)
+					light.Readings = append([]Reading{}, l.rows...)
+					light.FusionSource = v.ID
+					light.Comfort = classifyComfort(v.Lux)
+				}
+			}
+		}
 		a.mu.Unlock()
 		name := ""
-		if follow && on && nameFn != nil {
-			name = cleanAppName(nameFn())
+		if follow && on {
+			name = a.statusForegroundName()
 		}
-		reply(w, 200, map[string]any{"ok": true, "followForeground": follow, "foregroundApp": name, "remoteEnabled": on, "voiceReady": a.voiceReady != nil && a.voiceReady(), "version": "2.0.0", "appCatalogSupported": catalogSupported, "appCatalogEnabled": catalogEnabled, "light": light, "presence": presence, "presenceBackgroundOnly": true, "warmth": warmth, "solar": solar, "stats": a.stats.status(true)})
+		reply(w, 200, map[string]any{"ok": true, "followForeground": follow, "foregroundApp": name, "remoteEnabled": on, "voiceReady": a.statusVoiceReady(), "version": "2.0.0", "appCatalogSupported": catalogSupported, "appCatalogEnabled": catalogEnabled, "light": light, "presence": presence, "presenceBackgroundOnly": true, "warmth": warmth, "solar": solar, "stats": statsView, "deviceV91": deviceView})
 		return
 	}
 	if r.Method == "POST" {
@@ -298,8 +339,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 403, "connection changed")
 			return
 		}
-		a.sampleLightLocked([]Reading{{ID: "legacy", Name: "手机光照", Lux: *p.Lux, Role: "unknown"}}, "", "max", nil)
-		a.peer.mark(a.clock())
+		a.sampleActor91Locked(r, []Reading{{ID: "legacy", Name: "手机光照", Lux: *p.Lux, Role: "unknown"}}, "", "max", nil)
 		a.mu.Unlock()
 	case "/v1/key":
 		var p struct {

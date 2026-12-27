@@ -103,7 +103,20 @@ func (a *App) updateGrantLocked(kind string, on bool) error {
 	if !a.alive || a.grantSave == nil || a.grantAddress == "" {
 		return errors.New("须先启动可信局域网服务")
 	}
+	selected := -1
+	if a.multi91 != nil {
+		selected = a.multi91.find91(a.multi91.Primary)
+		if selected < 0 {
+			return errors.New("请先选择已配对手机")
+		}
+		if selected >= 0 && a.multi91.Primary == legacy91 {
+			selected = -1
+		}
+	}
 	next := a.grants
+	if selected >= 0 {
+		next = a.multi91.Devices[selected].Grants
+	}
 	switch kind {
 	case "brightness":
 		next.Brightness = on
@@ -133,6 +146,15 @@ func (a *App) updateGrantLocked(kind string, on bool) error {
 		return errors.New("未知授权")
 	}
 	next = normalizeGrantBits(next, a.stats.status(true).Enabled)
+	if selected >= 0 {
+		n := a.multi91.copy91()
+		n.Devices[selected].Grants = next
+		if e := a.multi91.commit91(n); e != nil {
+			return e
+		}
+		a.refreshGrants91Locked()
+		return nil
+	}
 	if e := a.grantSave(a.token, a.grantAddress, next); e != nil {
 		if on {
 			return errors.New("无法安全保存授权；未开启")
@@ -149,7 +171,11 @@ func (a *App) updateGrantLocked(kind string, on bool) error {
 		return errors.New("授权保存失败；已清除全部持久授权")
 	}
 	a.grants = next
-	a.applyGrantsLocked(next)
+	if a.multi91 != nil {
+		a.refreshGrants91Locked()
+	} else {
+		a.applyGrantsLocked(next)
+	}
 	return nil
 }
 
@@ -158,6 +184,10 @@ func (a *App) updateGrantLocked(kind string, on bool) error {
 func (a *App) restoreSuspendedRemoteLocked() {
 	if a.grantSuspendRemote && a.alive && !a.cal.Active && !a.recovery {
 		a.grantSuspendRemote = false
-		a.applyGrantsLocked(a.grants)
+		if a.multi91 != nil {
+			a.refreshGrants91Locked()
+		} else {
+			a.applyGrantsLocked(a.grants)
+		}
 	}
 }

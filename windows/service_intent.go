@@ -15,7 +15,7 @@ func serviceIntent(on bool, addr string) (ServiceIntent, error) {
 		return ServiceIntent{}, nil
 	}
 	ip := net.ParseIP(addr)
-	if ip == nil || ip.To4() == nil || !privateIP(ip) {
+	if ip == nil || ip.To4() == nil || !securePrivateIP91(ip) || ip.IsLoopback() {
 		return ServiceIntent{}, errors.New("局域网地址无效")
 	}
 	return ServiceIntent{true, ip.String()}, nil

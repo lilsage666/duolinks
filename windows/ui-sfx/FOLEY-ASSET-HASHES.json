@@ -1,0 +1,90 @@
+{
+  "lamp_spring.wav": {
+    "frames": 8640,
+    "sha256": "782a290242850a69182e568928644109d041f3987ead9ed44c368adc418d9313"
+  },
+  "key_wide.wav": {
+    "frames": 7439,
+    "sha256": "90243d3cb754779281c76ea34a3c54d1a49750802fbd5de066fb9fa98c3ef95c"
+  },
+  "lamp_land.wav": {
+    "frames": 7680,
+    "sha256": "9ead2a2f7b30dd424ba8e106a968378ba307dcca789416e501666ef91b1079ef"
+  },
+  "rotary_tick.wav": {
+    "frames": 3455,
+    "sha256": "85e95df71e4dd92e605f458be38126ffe649ff4fe127af7f11f49a6dbe6dde5c"
+  },
+  "dial_detent.wav": {
+    "frames": 3455,
+    "sha256": "85e95df71e4dd92e605f458be38126ffe649ff4fe127af7f11f49a6dbe6dde5c"
+  },
+  "lamp_curious.wav": {
+    "frames": 6960,
+    "sha256": "0add7d5864a8364b3a9c9d5cae541818989bc78c6e5c9c1e2d346764a6683e46"
+  },
+  "b_key_round.wav": {
+    "frames": 6048,
+    "sha256": "b16b64ee5bf3ad5d7175dce9ccfd66e0a8a2808138e04a1336162b1af0159368"
+  },
+  "lamp_release.wav": {
+    "frames": 8880,
+    "sha256": "771078694152fa6462ef6f063f24b6bb94de2a29e1d0c54cb471ab0e062a01b2"
+  },
+  "b_key_square.wav": {
+    "frames": 6959,
+    "sha256": "c3c8aed421329a673bf2bc6b67c55841781b4abb7492a1fe021705f080f43884"
+  },
+  "switch_off.wav": {
+    "frames": 6959,
+    "sha256": "ad541527908410fae6c0d6bc1103251f3e3073bc4a7a491ce1b50de67061316e"
+  },
+  "key_square.wav": {
+    "frames": 6959,
+    "sha256": "36f6df4ca986cb87a8a370769357eec9f7c58a70f59982fe7f461f92f522cf21"
+  },
+  "lamp_nod.wav": {
+    "frames": 5999,
+    "sha256": "09319b1fec5933cd18b30603ee5e6373063a4e72d4350dcbf4569abb819a1555"
+  },
+  "key_tall.wav": {
+    "frames": 7439,
+    "sha256": "f1cc73bd80ed9871ff398e8ffa844e8b450e445cdce896d95472b49214ea30ca"
+  },
+  "b_key_wide.wav": {
+    "frames": 7439,
+    "sha256": "de3a23a3975bed289d942ba72a76334ae82058763277bd27be633815b3c1641e"
+  },
+  "b_key_tall.wav": {
+    "frames": 7439,
+    "sha256": "0b473f5ad679df3e05799e43d1757d3869d3f3179e044116e2658a8f60171bcb"
+  },
+  "switch_on.wav": {
+    "frames": 6959,
+    "sha256": "80f7428a7657a85fd101f39c5299662bc6dba0cea1aac1e2b91ade5835a728a3"
+  },
+  "b_key_large.wav": {
+    "frames": 8400,
+    "sha256": "f898433755bc501d68a059480a3949235ed110e8c44bbaab63a67524334f5b55"
+  },
+  "lamp_shy.wav": {
+    "frames": 10079,
+    "sha256": "2b3f71727c6cbb20d6735cc8930eafd5e1fa0373d5a7af49aedc635b215547fb"
+  },
+  "key_thock.wav": {
+    "frames": 6959,
+    "sha256": "36f6df4ca986cb87a8a370769357eec9f7c58a70f59982fe7f461f92f522cf21"
+  },
+  "key_round.wav": {
+    "frames": 6336,
+    "sha256": "63506c5e421900770dfa84d678ff7e501937417c491858d59e55b9a38916af38"
+  },
+  "key_large.wav": {
+    "frames": 8015,
+    "sha256": "ebaf6d7fc799028042453262608d032483b01d356917dd33a89b945af40dcc39"
+  },
+  "key_clack.wav": {
+    "frames": 6959,
+    "sha256": "c3c8aed421329a673bf2bc6b67c55841781b4abb7492a1fe021705f080f43884"
+  }
+}

@@ -8,12 +8,12 @@ final class AodPolicy {
   void reset(){previous=-10000;}
   boolean tap(long now,float x,float y,float radius){boolean hit=now-previous>=50&&now-previous<=350&&Math.abs(x-px)<=radius&&Math.abs(y-py)<=radius;previous=hit?-10000:now;px=x;py=y;return hit;}
  }
- static int boardWidth(int screen){return Math.max(132,Math.min(360,screen-64));}
+ static int boardWidth(int screen){return Math.max(132,Math.min(380,screen-40));}
  static int boardCols(int width){return width>=240?3:2;}
- static int tileSize(int width,int cols){return Math.max(48,Math.min(90,(width-cols*8)/cols));}
+ static int tileSize(int width,int cols){return Math.max(48,Math.min(104,(width-(cols-1)*8)/cols));}
  static int boardCols(int width,int choice){choice=LayoutPolicy.size(choice);return choice==0?width>=260?4:width>=196?3:2:choice==2?width>=220?2:1:boardCols(width);}
- static int tileSize(int width,int cols,int choice){choice=LayoutPolicy.size(choice);return Math.max(48,Math.min(choice==0?72:choice==2?124:90,(width-cols*8)/cols));}
- static int tileHeight(int choice){return LayoutPolicy.size(choice)==0?64:LayoutPolicy.size(choice)==2?88:72;}
+ static int tileSize(int width,int cols,int choice){choice=LayoutPolicy.size(choice);return Math.max(48,Math.min(choice==0?82:choice==2?140:104,(width-(cols-1)*8)/cols));}
+ static int tileHeight(int choice){return LayoutPolicy.size(choice)==0?72:LayoutPolicy.size(choice)==2?100:82;}
  static int rows(int count,int cols){return count<=0?0:(count+cols-1)/cols;}
  static int lampSize(int screenWidth,int screenHeight){return Math.min(92,Math.max(60,Math.min(screenWidth*29/100,screenHeight/5)));}
  static int iconSize(int base,int width,int height){return Math.min(Math.max(16,Math.min(width,height)-8),Math.round(base*1.65f));}

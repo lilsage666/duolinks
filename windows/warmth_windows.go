@@ -86,7 +86,7 @@ func gammaDevice() (string, string, error) {
 		return "", "", errors.New("无法确认单台显示器拓扑")
 	}
 	p := paths[0]
-	if p.Target.Available == 0 || p.Flags&1 == 0 {
+	if p.Target.Available == 0 || p.Flags&1 == 0 || !internalTech092(p.Target.Technology) && !externalTech092(p.Target.Technology) {
 		return "", "", errors.New("活动显示器不可确认")
 	}
 	info := u32.NewProc("DisplayConfigGetDeviceInfo")
@@ -121,7 +121,7 @@ func gammaDevice() (string, string, error) {
 	}
 	name := syscall.UTF16ToString(source.Name[:])
 	path := syscall.UTF16ToString(target.Path[:])
-	if name == "" || path == "" {
+	if name == "" || canonicalPath092(path, false) == "" {
 		return "", "", errors.New("无法读取稳定显示器标识")
 	}
 	id := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%d|%d|%d", name, path, p.Target.Adapter.Low, p.Target.Adapter.High, p.Target.ID))))
@@ -256,7 +256,7 @@ func startWarmthRuntime() func() {
 				app.adjust.Lock()
 				app.mu.Lock()
 				paused := app.cal.Active || app.recovery
-				fresh := app.freshHoldLightLocked(app.clock()) && app.manualPermission
+				fresh := app.freshHoldLightLocked(app.clock())
 				lux := app.lastLux
 				app.mu.Unlock()
 				app.warmth.setLux46(time.Now(), lux, fresh)

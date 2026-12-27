@@ -8,6 +8,8 @@ import (
 
 func TestManualBrightnessProtocol(t *testing.T) {
 	a, s := fixture(t)
+	fixed := time.Now()
+	a.clockFn = func() time.Time { return fixed } // this HTTP protocol test asserts two requests fall inside the rate window
 	cur := 70
 	id := "test-screen"
 	writes := 0

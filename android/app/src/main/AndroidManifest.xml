@@ -1,6 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="64" android:versionName="0.90.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="78" android:versionName="0.91.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.NFC"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -10,6 +11,9 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
   <uses-feature android:name="android.hardware.nfc" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
   <uses-feature android:name="android.hardware.location" android:required="false"/>
   <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false"/>
   <uses-feature android:name="android.hardware.sensor.light" android:required="false"/>
@@ -24,6 +28,7 @@
     <activity android:name="app.lanpocket.remote.NfcEntryActivity" android:exported="true" android:noHistory="true" android:excludeFromRecents="true">
       <intent-filter><action android:name="android.nfc.action.NDEF_DISCOVERED"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="vnd.android.nfc" android:host="ext" android:path="/app.lanpocket.remote.v3:launch"/></intent-filter>
     </activity>
+    <activity android:name="app.lanpocket.remote.PairScanActivity" android:exported="false" android:configChanges="keyboardHidden|orientation|screenSize"/>
     <service android:name="app.lanpocket.remote.LuxService" android:exported="false" android:foregroundServiceType="specialUse">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-owned, explicitly started ambient light, background-screen state and optional activity-estimate posture sync for a paired PC display on local Wi-Fi; persistent visible stop notification."/>
     </service>

@@ -234,7 +234,13 @@ func (a *App) lightStatusLocked(now time.Time) LightStatus {
 		s.Lux = &x
 		a.advanceFilterLocked(now)
 		n := a.recommendLuxLocked(a.lastLux)
-		s.Recommended = &n
+		lo, hi, ok := a.offsets.bounds(a.min, a.max)
+		if !ok {
+			lo, hi, _ = BrightnessOffsets{}.bounds(a.min, a.max)
+		}
+		if _, reachable := boundedLevels092(a.display.Levels, lo, hi); reachable {
+			s.Recommended = &n
+		}
 		s.FusionSource = a.fusionSource
 		s.FusionEstimated = a.fusionEstimated
 		s.FusionLimited = a.fusionLimited
@@ -283,8 +289,7 @@ func (a *App) lightHTTP(w http.ResponseWriter, r *http.Request, tok string, gene
 		fail(w, 403, "connection changed")
 		return
 	}
-	a.sampleLightLocked(rows, p.RoomID, p.FusionMode, estimated)
-	a.peer.mark(a.clock())
+	a.sampleActor91Locked(r, rows, p.RoomID, p.FusionMode, estimated)
 	a.mu.Unlock()
 	reply(w, 200, map[string]any{"ok": true})
 }

@@ -88,6 +88,15 @@ function createLamp(){
  const head=lathe(profile,ivory,[0,0,0],shade,'Spun double-wall ceramic bell');
  // fine bright rim, no harsh gold/polished plastic
  const rim=add(new T.TorusGeometry(.514,.010,10,96),satin,[0,-.158,0],shade,'Fine anodized shade lip');rim.rotation.x=Math.PI/2;
+ // Derive the luminous aperture from the actual bell mesh and toroidal rim.
+ // The lower-profile band spans the inner rolled lip, not the bulb or outer shell.
+ const profilePoints=head.geometry.parameters.points;
+ const lowY=Math.min(...profilePoints.map(v=>v.y));
+ const bead=rim.geometry.parameters;
+ const lowerBand=profilePoints.filter(v=>v.y<=lowY+2*bead.tube+1e-6);
+ const aperture={radius:Math.min(bead.radius-bead.tube,...lowerBand.map(v=>v.x)),
+    y:Math.min(lowY,rim.position.y-bead.tube)-.003};
+ 
  // V13.1: a real seated glass neck, stepped socket and fine retaining lip.
  // The top flange inserts into the inner ceramic ceiling (0.317–0.322), not through the outer shade.
  const socketBody=lathe([[0,.327],[.066,.327],[.082,.319],[.092,.298],[.092,.215],[.105,.199],[.107,.142],[.097,.132],[.097,.086],[.089,.078],[.070,.078],[.070,.109],[.055,.117],[0,.117]],inner,[0,0,0],shade,'Recessed ceramic lamp socket body');
@@ -99,15 +108,15 @@ function createLamp(){
  // bulb is a real volumetric shape, visible below shade, with a softly frosted dielectric outer skin
  const globe=add(new T.SphereGeometry(1,64,40),core,[0,-.169,0],shade,'Frosted bulb luminous core',false);globe.scale.set(.222,.211,.222);
  const shell=add(new T.SphereGeometry(1,64,40),glass,[0,-.169,0],shade,'Bulb glass dielectric envelope',false);shell.scale.set(.229,.218,.229);
- const light=new T.PointLight(0xffb452,1,3.8,2);light.position.set(0,-.369,.035);shade.add(light);light.name='Bulb physical point light';
+ const light=new T.PointLight(0xffb452,1,3.8,2);light.position.set(0,-.30,.035);shade.add(light);light.name='Bulb physical point light';
  const upperRig=new T.Group();upperRig.name='Upper arm hinge rig';upperRig.position.set(.36,1.53,0);root.add(upperRig);root.updateMatrixWorld(true);
  upperRig.attach(upperArm);for(const part of distalParts)upperRig.attach(part);upperRig.attach(shade);root.updateMatrixWorld(true);
- const shadeBase=shade.rotation.clone();const p=light.getWorldPosition(new T.Vector3());return {root,core,glass,light,shade,shadeBase,upperRig,lightPosition:p};
+ const shadeBase=shade.rotation.clone();const p=light.getWorldPosition(new T.Vector3());return {root,core,glass,light,shade,shadeBase,upperRig,lightPosition:p,aperture};
 }
 function texture(mode){
  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const q=g.createRadialGradient(128,128,0,128,128,128);
  if(mode==='contact'){q.addColorStop(0,'rgba(38,32,27,.32)');q.addColorStop(.38,'rgba(38,32,27,.23)');q.addColorStop(.69,'rgba(38,32,27,.075)');q.addColorStop(1,'rgba(38,32,27,0)')}
- else if(mode==='pool'){q.addColorStop(0,'rgba(255,255,255,.42)');q.addColorStop(.36,'rgba(255,255,255,.30)');q.addColorStop(.75,'rgba(255,255,255,.13)');q.addColorStop(1,'rgba(255,255,255,0)')}
+ else if(mode==='pool'){q.addColorStop(0,'rgba(255,255,255,.59)');q.addColorStop(.36,'rgba(255,255,255,.40)');q.addColorStop(.75,'rgba(255,255,255,.17)');q.addColorStop(1,'rgba(255,255,255,0)')}
  else{q.addColorStop(0,'rgba(255,255,255,.23)');q.addColorStop(.36,'rgba(255,255,255,.13)');q.addColorStop(1,'rgba(255,255,255,0)')}
  g.fillStyle=q;g.fillRect(0,0,256,256);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;
 }
@@ -120,9 +129,48 @@ function studioEnvironment(renderer){
 function createInstance(el,options={}){
  let renderer;try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power',preserveDrawingBuffer:true});}catch(e){const status=document.createElement('div');status.textContent='此设备暂不支持 3D 显示';status.style.cssText='font:14px system-ui;color:#757575;text-align:center;padding:30px 0';el.replaceChildren(status);return null}
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.65));renderer.setClearColor(0xfafafa,0);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- const scene=new T.Scene();scene.environment=studioEnvironment(renderer).texture;const env=scene.environment;
+ const scene=new T.Scene();let envTarget=studioEnvironment(renderer);scene.environment=envTarget.texture;
  const camera=new T.PerspectiveCamera(31,1,.05,30);const target=new T.Vector3(-.045,1.13,0);
  const lamp=createLamp();const group=new T.Group();group.add(lamp.root);scene.add(group);
+ // Lightweight single-mesh participating-medium approximation. Lamp-local axis points
+ // directly out of the annular shade opening. Opaque scene geometry writes depth first.
+ // Ray-facing factor approximates the soft integrated path through diffuse haze.
+ const beamColor0=new T.Color(0xb7c7d1),beamColor1=new T.Color(0xf7ab39),beamTint=new T.Color();
+ const beamOrigin=new T.Vector3(),beamDirection=new T.Vector3();
+ const beamMaterial=new T.ShaderMaterial({
+  transparent:true,depthTest:true,depthWrite:false,side:T.FrontSide,forceSinglePass:true,
+  uniforms:{tint:{value:beamTint},strength:{value:0}},
+  vertexShader:`
+   varying vec3 pointWorld; varying vec3 viewNormal; varying vec3 viewPoint; varying float axial;
+   void main(){vec4 p=modelViewMatrix*vec4(position,1.);pointWorld=(modelMatrix*vec4(position,1.)).xyz;viewPoint=p.xyz;viewNormal=normalize(normalMatrix*normal);axial=1.-uv.y;gl_Position=projectionMatrix*p;}
+  `,
+  fragmentShader:`
+   uniform vec3 tint;uniform float strength;
+   varying vec3 pointWorld; varying vec3 viewNormal; varying vec3 viewPoint; varying float axial;
+   void main(){
+    if(pointWorld.y<=.008)discard;
+    float facing=abs(dot(normalize(viewNormal),normalize(-viewPoint)));
+    // Broad veil plus softly concentrated inner scattering, one transparent draw.
+    float veil=pow(smoothstep(.012,.98,facing),1.62);
+    float core=pow(smoothstep(.20,1.,facing),3.1);
+    float path=.65*veil+.35*core;
+    float start=smoothstep(.002,.105,axial);
+    float end=1.-smoothstep(.39,.99,axial);
+    float floorFade=smoothstep(.008,.24,pointWorld.y);
+    float opacity=strength*path*start*end*floorFade;
+    if(opacity<.0009)discard;
+    gl_FragColor=vec4(tint*(1.-.09*core),opacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }
+  `
+ });
+ // Starts just below the shade lip, taper widens toward floor. The fragment plane
+ // clips every direction at floor height even when the head rotates or jumps.
+ const beamLength=2.5,beamRadius=lamp.aperture.radius*.996;
+ const beam=new T.Mesh(new T.CylinderGeometry(beamRadius,1.13,beamLength,48,1,true),beamMaterial);
+ beam.position.set(0,lamp.aperture.y-beamLength*.5,0);beam.renderOrder=5;beam.visible=false;beam.name='Soft volumetric light';beam.raycast=()=>{};lamp.shade.add(beam);
+ 
  // physically shaded backdrop and contact/pool decal supplement true point-light bounce
  const shadow=new T.Mesh(new T.PlaneGeometry(200,200),new T.ShadowMaterial({color:0x423e39,opacity:.10}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.001;shadow.receiveShadow=true;scene.add(shadow);
  const contact=new T.Mesh(new T.PlaneGeometry(1.84,1.55),new T.MeshBasicMaterial({map:texture('contact'),transparent:true,depthWrite:false,toneMapped:false}));contact.rotation.x=-Math.PI/2;contact.position.set(0,.005,.02);scene.add(contact);
@@ -131,17 +179,16 @@ function createInstance(el,options={}){
  const hemi=new T.HemisphereLight(0xffffff,0xa6a19b,.88);scene.add(hemi);
  const key=new T.DirectionalLight(0xffffff,2.1);key.position.set(-2.8,7.8,3.0);key.target.position.set(0,.8,0);key.castShadow=true;key.shadow.mapSize.set(512,512);key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3.2;key.shadow.camera.bottom=-3.2;key.shadow.normalBias=.022;key.shadow.radius=3;scene.add(key,key.target);
  const fill=new T.DirectionalLight(0xf0f3f7,.90);fill.position.set(4,3,-2);scene.add(fill);
- let yaw=-2.34,pitch=-.035,goalYaw=yaw,goalPitch=pitch,brightness=appearanceBrightness(),want=brightness,warmth=appearanceWarmth(),warmWant=warmth,enhancedWant=state.enhanced,continuousWant=state.continuous,raf=0,last=0,drag=null,disposed=false;
+ let yaw=-2.34,pitch=-.035,goalYaw=yaw,goalPitch=pitch,brightness=appearanceBrightness(),want=brightness,warmth=appearanceWarmth(),warmWant=warmth,enhancedWant=state.enhanced,continuousWant=state.continuous,raf=0,last=0,drag=null,disposed=false,contextLost=false,restorePending=false,restoreCount=0;
  const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
- let entrance=options.entrance!==false&&!state.entrancePlayed&&!reducedMotion&&!document.hidden&&!state.paused;
- if(entrance)state.entrancePlayed=true;
+ let entrance=false, pendingEntrance=options.entrance!==false&&!state.entrancePlayed&&(!reducedMotion||options.overrideReducedEntrance===true);
  let elapsed=0,duration=state.entranceRare?3.72:2.46;
  let modeGoal=state.mode==='manual'?1:0,modeMix=entrance?0:modeGoal,modeFrom=modeMix,modeTime=modeMix===modeGoal?.58:0;
  const modeMoving=()=>Math.abs(modeMix-modeGoal)>.0001;
  const modeInstant=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  function updateMode(dt){if(modeInstant()){modeMix=modeGoal;modeTime=.58;return}if(modeMoving()){modeTime=Math.min(.58,modeTime+dt);const p=modeTime/.58;modeMix=modeFrom+(modeGoal-modeFrom)*p*p*(3-2*p);if(modeTime>=.58)modeMix=modeGoal}}
  const cEnhanced=new T.Color(0xff7100);
- const cWarm0=new T.Color(0xeeddbb),cWarm1=new T.Color(0xffb130),cEmit0=new T.Color(0xffdcb0),cEmit1=new T.Color(0xff8300),cLight0=new T.Color(0xffe4c0),cLight1=new T.Color(0xffad4b),cGlow0=new T.Color(0xffe6c9),cGlow1=new T.Color(0xffb343),cGlass0=new T.Color(0xffe8c5),cGlass1=new T.Color(0xffad41);
+ const cWarm0=new T.Color(0xf9faf3),cWarm1=new T.Color(0xffce6f),cEmit0=new T.Color(0xf2f8ff),cEmit1=new T.Color(0xffa532),cLight0=new T.Color(0xfffaf0),cLight1=new T.Color(0xffb448),cGlow0=new T.Color(0xe6e6db),cGlow1=new T.Color(0xffc46a),cGlass0=new T.Color(0xf6f7ef),cGlass1=new T.Color(0xffcd72);
  const cMix=new T.Color();
 
  const smooth=(x)=>{x=clamp(x,0,1);return x*x*(3-2*x)};
@@ -194,7 +241,7 @@ function createInstance(el,options={}){
  // V18: modest original character responses, independent of measured light and camera orientation.
  // Vec4 = rigid lean, elbow fold, shade nod, jump height. All settle exactly at zero.
  const neutral=[0,0,0,0,0];let reaction=null,pose=neutral.slice(),reactionSerial=0,tapTimer=0,longTimer=0,pendingTap=null;
- const motionAllowed=()=>!state.paused&&!disposed&&!document.hidden&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const motionAllowed=()=>!state.paused&&!disposed&&!contextLost&&!document.hidden&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
  const copyPose=()=>pose.slice();const mixPose=(a,b,p)=>a.map((x,i)=>x+(b[i]-x)*p);
  function applyReaction(p){
    pose=p;const [lean,fold,nod,jump,turn]=p;const edgeLift=.692*Math.abs(Math.sin(lean));
@@ -225,6 +272,12 @@ function createInstance(el,options={}){
  function phase(t,keys){for(let i=0;i<keys.length-1;i++){const a=keys[i],b=keys[i+1];if(t<=b[0])return mixPose(a.slice(1),b.slice(1),smooth((t-a[0])/(b[0]-a[0])))}return keys[keys.length-1].slice(1)}
  function reactionFrame(dt){
    if(!reaction)return;const r=reaction;r.elapsed=Math.min(r.duration,r.elapsed+dt);const t=r.elapsed/r.duration;let p;
+   // Character foley follows actual rendered animation beats, deduplicated per reaction.
+   const foley={tap:[[.04,'lamp_nod']],double:[[.12,'lamp_spring'],[.53,'lamp_land'],[.57,'lamp_spring'],[.84,'lamp_land']],hold:[[.08,'lamp_shy']],release:[[.23,'lamp_release']],curious:[[.08,'lamp_curious']]};
+   const cues=foley[r.kind]||[];r.foleyAt=r.foleyAt||0;
+   while(r.foleyAt<cues.length&&t>=cues[r.foleyAt][0]){
+     const id=cues[r.foleyAt++][1];window.dispatchEvent(new CustomEvent('duo-lamp-foley',{detail:{id}}));
+   }
    // Beat scores: head spots its target before the hinged arm follows. At every interruption
    // channel zero is the current pose, not the default stance. No actual brightness commands.
    const score={
@@ -372,7 +425,7 @@ function cameraPose(){
  if(Math.abs(camera.zoom-z)>1e-6){camera.zoom=z;camera.updateProjectionMatrix()}
  canvas.dataset.headCloseup=gate?'1':'0';
 }
- function draw(time=performance.now(),immediate=false){if(disposed)return;let dt=last?clamp((time-last)/1000,.005,.075):.016;last=time;let a=immediate?1:1-Math.exp(-dt*9);brightness+=(want-brightness)*a;warmth+=(warmWant-warmth)*a;yaw+=(goalYaw-yaw)*a;pitch+=(goalPitch-pitch)*a;if(!entrance)updateMode(immediate?0:dt);cameraPose();
+ function draw(time=performance.now(),immediate=false){if(disposed||contextLost||state.paused||document.hidden)return;let dt=last?clamp((time-last)/1000,.005,.075):.016;last=time;let a=immediate?1:1-Math.exp(-dt*9);brightness+=(want-brightness)*a;warmth+=(warmWant-warmth)*a;yaw+=(goalYaw-yaw)*a;pitch+=(goalPitch-pitch)*a;if(!entrance)updateMode(immediate?0:dt);cameraPose();
   // Determine true articulated pose first; idle and gesture poses never compete.
   if(entrance){if(!immediate&&!state.paused)elapsed=Math.min(duration,elapsed+dt);entrancePose(elapsed);if(elapsed>=duration){entrance=false;armIdle()}}
   else if(idleState!=='awake'){if(!motionAllowed())resetSleep();else idleFrame(immediate?0:dt)}
@@ -386,20 +439,50 @@ function cameraPose(){
   const shown=Math.max(brightness*(1-.79*sleepBlend),transient*.38);const warmthT=clamp((warmth-.5)/.5,0,1),enhancedMix=state.warmth!=null?(state.continuous?warmthT*warmthT*(3-2*warmthT):state.enhanced?1:0)*warmth*warmth*.18:0;
   lamp.core.color.setHex(0xe6dbc8).lerp(cMix.copy(cWarm0).lerp(cWarm1,warmth).lerp(cEnhanced,enhancedMix),shown).lerp(tint,overlay*.84);
   lamp.core.emissive.copy(cEmit0).lerp(cEmit1,warmth).lerp(cEnhanced,enhancedMix).lerp(tint,overlay*.91);
-  lamp.core.emissiveIntensity=.014+shown*(.78+.42*warmth);
+  lamp.core.emissiveIntensity=.012+Math.pow(shown,1.12)*(1.33-.26*warmth);
   lamp.glass.color.setHex(0xfff0d9).lerp(cMix.copy(cGlass0).lerp(cGlass1,warmth).lerp(cEnhanced,enhancedMix),shown).lerp(tint,overlay*.68);
-  lamp.glass.emissive.copy(cEmit0).lerp(cEmit1,warmth).lerp(cEnhanced,enhancedMix).lerp(tint,overlay*.88);lamp.glass.emissiveIntensity=.012+shown*.16;
-  lamp.light.color.copy(cLight0).lerp(cLight1,warmth).lerp(cEnhanced,enhancedMix).lerp(tint,overlay*.88);lamp.light.intensity=.06+shown*10.5;
+  lamp.glass.emissive.copy(cEmit0).lerp(cEmit1,warmth).lerp(cEnhanced,enhancedMix).lerp(tint,overlay*.88);lamp.glass.emissiveIntensity=.008+Math.pow(shown,1.15)*(.24+.08*warmth);
+  lamp.light.color.copy(cLight0).lerp(cLight1,warmth).lerp(cEnhanced,enhancedMix).lerp(tint,overlay*.88);lamp.light.intensity=.035+Math.pow(shown,1.22)*17.0;
   pool.material.color.copy(cGlow0).lerp(cGlow1,warmth).lerp(cEnhanced,enhancedMix).lerp(tint,overlay*.86);halo.material.color.copy(cGlow0).lerp(cGlow1,warmth).lerp(cEnhanced,enhancedMix).lerp(tint,overlay*.88);
-  const air=pose[3]||0;pool.material.opacity=shown*.87*(1-.30*clamp(air/.24,0,1));halo.material.opacity=shown*.48;
-  canvas.dataset.appearanceMode=state.mode;canvas.dataset.appearanceMix=String(modeMix.toFixed(4));canvas.dataset.appearanceBrightness=String(brightness.toFixed(4));canvas.dataset.appearanceWarmth=String(warmth.toFixed(4));canvas.dataset.visualBrightness=String(shown.toFixed(4));
+  const air=pose[3]||0;pool.material.opacity=Math.pow(shown,1.15)*.96*(1-.30*clamp(air/.24,0,1));halo.material.opacity=Math.pow(shown,1.35)*.53;
+  // Same visual input and reversible emotional tint as the bulb. No timers, postprocessing
+  // or additional draws outside the existing renderer. Bright enough to read on white.
+  const beamAlpha=Math.pow(shown,.83)*.60*(state.ambient?.34:1);
+  beamTint.copy(beamColor0).lerp(beamColor1,warmth).lerp(tint,overlay*.91);
+  beamMaterial.uniforms.strength.value=beamAlpha;
+  beam.visible=!lastGate&&beamAlpha>.004;
+  canvas.dataset.beamOpacity=beamAlpha.toFixed(4);canvas.dataset.beamAperture=[lamp.aperture.radius,beamRadius,lamp.aperture.y].map(v=>v.toFixed(4)).join(',');
+  // Reuse vectors; update from the actual articulated head after pose. The light pool
+  // follows the intersection with the stage rather than staying painted on the floor.
+  lamp.shade.updateWorldMatrix(true,false);
+  beamOrigin.set(0,lamp.aperture.y,0).applyMatrix4(lamp.shade.matrixWorld);
+  beamDirection.set(0,-1,0).transformDirection(lamp.shade.matrixWorld);
+  const toFloor=beamDirection.y<-.01?(.009-beamOrigin.y)/beamDirection.y:Infinity;
+  const floorReach=toFloor>=0&&Number.isFinite(toFloor)?1-smooth((toFloor-2.2)/1.15):0;
+  if(floorReach>0){
+    pool.position.set(beamOrigin.x+beamDirection.x*toFloor,.009,beamOrigin.z+beamDirection.z*toFloor);
+    const angleSpread=clamp(1+(.99+beamDirection.y)*.65,1,1.55);
+    pool.scale.set(angleSpread,1.10,1);
+    pool.rotation.z=Math.atan2(beamDirection.x,beamDirection.z);
+  }
+  pool.material.opacity*=floorReach;
+  halo.position.set(0,-.265,.035).applyMatrix4(lamp.shade.matrixWorld);
+  canvas.dataset.beamOrigin=beamOrigin.toArray().map(v=>v.toFixed(4)).join(',');
+  canvas.dataset.beamDirection=beamDirection.toArray().map(v=>v.toFixed(4)).join(',');
+  canvas.dataset.beamPool=[pool.position.x,pool.position.z,floorReach].map(v=>v.toFixed(4)).join(',');
+ 
+ 
+  canvas.dataset.entrancePhase=entrance?'playing':pendingEntrance?'pending':state.entrancePlayed?'done':'off';canvas.dataset.entranceElapsed=elapsed.toFixed(3);canvas.dataset.appearanceMode=state.mode;canvas.dataset.appearanceMix=String(modeMix.toFixed(4));canvas.dataset.appearanceBrightness=String(brightness.toFixed(4));canvas.dataset.appearanceWarmth=String(warmth.toFixed(4));canvas.dataset.visualBrightness=String(shown.toFixed(4));
   canvas.dataset.pose=pose.map(v=>v.toFixed(5)).join(',');canvas.dataset.sleepBlend=String(sleepBlend.toFixed(4));canvas.dataset.emotion=idleState==='asleep'?'sleep':idleState==='dozing'?'drowsy':idleState==='waking'?'waking':emotionName;canvas.dataset.emotionMix=String(overlay.toFixed(4));cameraPose();
   renderer.render(scene,camera);
  }
- function tick(t){raf=0;if(disposed||state.paused||document.hidden)return;draw(t);if(Math.abs(brightness-want)+Math.abs(warmth-warmWant)+Math.abs(yaw-goalYaw)+Math.abs(pitch-goalPitch)>.001||entrance||reactionMoving()||modeMoving()||emotionMoving()||idleMoving())raf=requestAnimationFrame(tick)}
- function schedule(){if(!state.paused&&!disposed&&!document.hidden&&!raf)raf=requestAnimationFrame(tick)}
- function resize(){if(disposed)return;const rect=el.getBoundingClientRect();width=Math.max(2,Math.round(rect.width));height=Math.max(2,Math.round(rect.height));if(height<50)height=240;renderer.setSize(width,height,false);canvas.style.width='100%';canvas.style.height=height+'px';camera.aspect=width/height;camera.fov=camera.aspect<.84?35:31;camera.updateProjectionMatrix();draw(performance.now(),true)}
- function updateAppearance(){
+ function tick(t){raf=0;if(disposed||contextLost||state.paused||document.hidden)return;
+   if(pendingEntrance){const box=el.getBoundingClientRect();if(!el.isConnected||box.width<2||box.height<2)return;
+     pendingEntrance=false;if(!state.entrancePlayed&&(!modeInstant()||options.overrideReducedEntrance===true)){state.entrancePlayed=true;entrance=true;elapsed=0;modeMix=modeFrom=0;modeTime=0;entrancePose(0);draw(t,true);schedule();return}}
+   draw(t);if(Math.abs(brightness-want)+Math.abs(warmth-warmWant)+Math.abs(yaw-goalYaw)+Math.abs(pitch-goalPitch)>.001||entrance||reactionMoving()||modeMoving()||emotionMoving()||idleMoving())raf=requestAnimationFrame(tick)}
+ function schedule(){if(!state.paused&&!disposed&&!contextLost&&!document.hidden&&!raf)raf=requestAnimationFrame(tick)}
+ function resize(){if(disposed||state.paused||document.hidden)return;if(contextLost&&!recoverContext())return;const rect=el.getBoundingClientRect();width=Math.max(2,Math.round(rect.width));height=Math.max(2,Math.round(rect.height));if(width<=2||height<=2)return;renderer.setSize(width,height,false);canvas.style.width='100%';canvas.style.height=height+'px';camera.aspect=width/height;camera.fov=camera.aspect<.84?35:31;camera.updateProjectionMatrix();draw(performance.now(),true);if(pendingEntrance)schedule()}
+ function updateAppearance(){if(contextLost)return;
    const nextBrightness=appearanceBrightness(),nextWarmth=appearanceWarmth();const changed=nextBrightness!==want||nextWarmth!==warmWant||state.enhanced!==enhancedWant||state.continuous!==continuousWant;want=nextBrightness;warmWant=nextWarmth;enhancedWant=state.enhanced;continuousWant=state.continuous;
    const goal=state.mode==='manual'?1:0;
    const modeChange=goal!==modeGoal;if(modeChange){modeFrom=modeMix;modeGoal=goal;modeTime=0;if(modeInstant()&&!entrance){modeMix=goal;modeTime=.58}}
@@ -410,7 +493,7 @@ function cameraPose(){
  }
  function setLux(v){updateAppearance()}
  function pause(v){
-   if(v){cancelEntrance();cancelPointer();emptyEmotion();resetSleep();if(raf){cancelAnimationFrame(raf);raf=0}}else{last=0;armIdle();schedule()}
+   if(v){last=0;cancelPointer();emptyEmotion();resetSleep();if(raf){cancelAnimationFrame(raf);raf=0}}else{last=0;resize();armIdle();schedule()}
  }
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  function hitLamp(e){
@@ -469,13 +552,18 @@ function cameraPose(){
    if(e.key==='ArrowLeft')goalYaw-=delta;else if(e.key==='ArrowRight')goalYaw+=delta;else if(e.key==='ArrowUp')goalPitch=clamp(goalPitch+delta*.5,-.04,.66);else if(e.key==='ArrowDown')goalPitch=clamp(goalPitch-delta*.5,-.04,.66);else if(e.key==='Home'){goalYaw=-2.34;goalPitch=-.035}else return;
    cancelPointer();emptyEmotion();if(idleState!=='awake'){resetSleep();armIdle()}cancelEntrance();e.preventDefault();schedule()
  }
- function visibility(){if(document.hidden){cancelEntrance();cancelPointer();emptyEmotion();resetSleep();if(raf){cancelAnimationFrame(raf);raf=0}}else{last=0;armIdle();schedule()}}
+ function visibility(){if(document.hidden){last=0;cancelPointer();emptyEmotion();resetSleep();if(raf){cancelAnimationFrame(raf);raf=0}}else{last=0;resize();armIdle();schedule()}}
  document.addEventListener('visibilitychange',visibility);
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancelled);canvas.addEventListener('lostpointercapture',lost);canvas.addEventListener('contextmenu',noMenu);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancelled,true);canvas.addEventListener('keydown',keydown);
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();pause(true);stat.hidden=false;stat.textContent='3D 渲染已暂停'});
+ canvas.addEventListener('webglcontextlost',e=>{if(disposed)return;e.preventDefault();contextLost=true;restorePending=false;pause(true);stat.hidden=false;stat.textContent='3D 渲染已暂停'});
+ function recoverContext(){if(!contextLost)return true;if(!restorePending||restoreCount>=1||state.paused||document.hidden)return false;restorePending=false;restoreCount++;
+  try{envTarget.dispose();envTarget=studioEnvironment(renderer);scene.environment=envTarget.texture;contextLost=false;last=0;updateAppearance();return true}
+  catch(_){contextLost=true;stat.hidden=false;stat.textContent='3D 渲染不可用';return false}}
+ canvas.addEventListener('webglcontextrestored',()=>{if(disposed||!contextLost||restoreCount>=1)return;restorePending=true;resize();armIdle();schedule()});
+ 
  const ro=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;if(ro)ro.observe(el);else window.addEventListener('resize',resize);
- function dispose(){cancelPointer();emptyEmotion();resetSleep();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancelled,true);disposed=true;if(raf)cancelAnimationFrame(raf);if(ro)ro.disconnect();else window.removeEventListener('resize',resize);scene.traverse(o=>{o.geometry?.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});env.dispose();renderer.dispose();el.replaceChildren();}
- function playEntrance(options={}){if(disposed||state.entrancePlayed||reducedMotion||state.paused||document.hidden)return false;cancelPointer();emptyEmotion();resetSleep();state.entrancePlayed=true;entrance=true;elapsed=0;modeMix=0;modeFrom=0;modeTime=0;entrancePose(0);draw(performance.now(),true);schedule();return true}
+ function dispose(){cancelPointer();emptyEmotion();resetSleep();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancelled,true);disposed=true;if(raf)cancelAnimationFrame(raf);if(ro)ro.disconnect();else window.removeEventListener('resize',resize);scene.traverse(o=>{o.geometry?.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});envTarget.dispose();renderer.dispose();try{renderer.forceContextLoss()}catch(_){}el.replaceChildren();}
+ function playEntrance(request={}){if(disposed||contextLost||state.entrancePlayed||pendingEntrance||modeInstant())return false;pendingEntrance=true;schedule();return true}
  resize();setLux(state.lux);armIdle();schedule();return {dispose,resize,setLux,pause,playEntrance,react,updateAppearance,noteActivity,setEmotionEnabled,setIdleEnabled,finishTouch};
 }
 window.DuoLamp=Object.freeze({mount(element,options={}){const el=typeof element==='string'?document.getElementById(element):element;if(!el)return false;if(state.inst)state.inst.dispose();state.inst=createInstance(el,options);return !!state.inst},setLux(value){state.lux=typeof value==='number'&&Number.isFinite(value)?clamp(value,0,1000000):null;state.inst?.updateAppearance()},setAppearance(part){return setAppearance(part)},setPaused(v){state.paused=!!v;state.inst?.pause(state.paused)},resize(){state.inst?.resize()},playEntrance(options={}){return state.inst?.playEntrance(options)??false},react(kind){return state.inst?.react(kind)??false},noteActivity(){return state.inst?.noteActivity()??false},finishTouch(cancelled=false){return state.inst?.finishTouch(!!cancelled)??false},setEmotionEnabled(enabled){const on=!!enabled;if(on===state.emotionEnabled)return;state.emotionEnabled=on;state.inst?.setEmotionEnabled(on)},setIdleEnabled(enabled){const on=!!enabled;if(on===state.idleEnabled)return;state.idleEnabled=on;state.inst?.setIdleEnabled(on)},dispose(){state.inst?.dispose();state.inst=null}});

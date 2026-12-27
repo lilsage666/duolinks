@@ -4,6 +4,7 @@
 package edge
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -238,15 +239,18 @@ func (e *Chromium) MessageReceived(sender *ICoreWebView2, args *iCoreWebView2Web
 	}
 	src := w32.Utf16PtrToString(source)
 	windows.CoTaskMemFree(unsafe.Pointer(source))
-	if src != "about:blank" && src != permittedLocalURI {
+	if src != permittedLocalURI {
 		return 0
 	}
 
 	var message *uint16
-	_, _, _ = args.vtbl.TryGetWebMessageAsString.Call(
+	hr, _, _ = args.vtbl.TryGetWebMessageAsString.Call(
 		uintptr(unsafe.Pointer(args)),
 		uintptr(unsafe.Pointer(&message)),
 	)
+	if int32(hr) < 0 || message == nil {
+		return 0
+	}
 	if e.MessageCallback != nil {
 		e.MessageCallback(w32.Utf16PtrToString(message))
 	}
@@ -291,9 +295,10 @@ func (e *Chromium) PermissionRequested(_ *ICoreWebView2, args *iCoreWebView2Perm
 
 func (e *Chromium) WebResourceRequested(sender *ICoreWebView2, args *ICoreWebView2WebResourceRequestedEventArgs) uintptr {
 	req, err := args.GetRequest()
-	if err != nil {
-		log.Fatal(err)
+	if err != nil || req == nil {
+		return 0x80004005
 	}
+	defer req.Release()
 	if e.WebResourceRequestedCallback != nil {
 		e.WebResourceRequestedCallback(req, args)
 	}
@@ -369,4 +374,28 @@ func (e *Chromium) Focus() {
 		return
 	}
 	_ = e.controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)
+}
+
+// NavigateChecked and AddResourceFilterChecked report COM HRESULT rather than swallowing failure.
+func (e *Chromium) NavigateChecked(url string) error {
+	p, err := windows.UTF16PtrFromString(url)
+	if err != nil {
+		return err
+	}
+	hr, _, _ := e.webview.vtbl.Navigate.Call(uintptr(unsafe.Pointer(e.webview)), uintptr(unsafe.Pointer(p)))
+	if int32(hr) < 0 {
+		return fmt.Errorf("navigation HRESULT 0x%x", uint32(hr))
+	}
+	return nil
+}
+func (e *Chromium) AddResourceFilterChecked(filter string, ctx COREWEBVIEW2_WEB_RESOURCE_CONTEXT) error {
+	p, err := windows.UTF16PtrFromString(filter)
+	if err != nil {
+		return err
+	}
+	hr, _, _ := e.webview.vtbl.AddWebResourceRequestedFilter.Call(uintptr(unsafe.Pointer(e.webview)), uintptr(unsafe.Pointer(p)), uintptr(ctx))
+	if int32(hr) < 0 {
+		return fmt.Errorf("resource filter HRESULT 0x%x", uint32(hr))
+	}
+	return nil
 }

@@ -1,0 +1,13 @@
+package app.lanpocket.remote;
+import android.app.*;import android.view.*;import android.widget.*;import org.junit.*;import org.junit.runner.RunWith;import org.robolectric.*;import org.robolectric.annotation.*;import org.robolectric.android.controller.ActivityController;
+@RunWith(RobolectricTestRunner.class) @Config(sdk=35,application=Application.class) @LooperMode(LooperMode.Mode.PAUSED)
+public class V0915SilkNative {
+ public static class Fake extends MainActivity {@Override void poll(){} @Override void fetchWorkbench(boolean b){} @Override void fetchActions(){}}
+ Switch sw(View v,String label){if(v instanceof Switch&&label.contentEquals(((Switch)v).getText()))return (Switch)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){Switch b=sw(g.getChildAt(i),label);if(b!=null)return b;}}return null;}
+ @Test public void existingStaticPreservedAndSwitchControlsMotion()throws Exception{
+  ActivityController<Fake> c=Robolectric.buildActivity(Fake.class);Fake a=c.get();a.getPreferences(0).edit().clear().putString("background_mode","static").putBoolean("launch_entrance",false).commit();UiLanguage.set(a,"zh");c.create().start().resume().visible();Assert.assertFalse(a.silkDynamic);Assert.assertEquals("static",a.silk.mode);Assert.assertEquals("丝绸",a.backgroundTitle());a.openSettings(MainActivity.DISPLAY);a.page=1;a.showPanel();Switch b=sw(a.getWindow().getDecorView(),"丝绸流动");Assert.assertNotNull(b);Assert.assertFalse(b.isChecked());b.setChecked(true);Assert.assertEquals("dynamic",a.silk.mode);Assert.assertTrue(a.getPreferences(0).getBoolean("silk_dynamic",false));UiLanguage.set(a,"en");a.showPanel();Assert.assertEquals("Silk",a.backgroundTitle());Assert.assertNotNull(sw(a.getWindow().getDecorView(),"Silk motion"));c.pause().stop().destroy();
+ }
+ @Test public void storedWallpaperRetainsSilkPreference()throws Exception{
+  ActivityController<Fake> c=Robolectric.buildActivity(Fake.class);Fake a=c.get();a.getPreferences(0).edit().clear().putString("background_mode","dynamic").putBoolean("launch_entrance",false).commit();c.create().start().resume().visible();Assert.assertTrue(a.silkDynamic);a.setBackgroundChoice("static",null);android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(100,200,android.graphics.Bitmap.Config.ARGB_8888);a.setBackgroundChoice("wallpaper",b);Assert.assertFalse(a.silkDynamic);Assert.assertFalse(a.getPreferences(0).getBoolean("silk_dynamic",true));Assert.assertSame(b,a.silk.custom);a.setBackgroundChoice(a.silkDynamic?"dynamic":"static",null);Assert.assertEquals("static",a.silk.mode);c.pause().stop().destroy();
+ }
+}

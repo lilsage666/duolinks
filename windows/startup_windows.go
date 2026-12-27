@@ -256,6 +256,17 @@ func startSavedLAN() {
 		refresh()
 		return
 	}
+	// A familiar numeric IP on a different adapter is not the previously selected network.
+	var saved selectedInterface91
+	if loadLocalJSON("service-interface-v91.json", &saved) && saved.Address == address && saved.Index > 0 {
+		resolved := restoreChangedAddress91(address)
+		if resolved == "" {
+			tip = "服务未恢复：原网卡不可用，请重新选择"
+			refresh()
+			return
+		}
+		address = resolved
+	}
 	for i, ip := range ips {
 		if ip.String() == address {
 			send.Call(controls[2], 0x14e, uintptr(i), 0)

@@ -1,0 +1,5 @@
+ZXing Core 3.5.3 (com.google.zxing:core), Copyright ZXing authors.
+Licensed under Apache License, Version 2.0; see ZXING-LICENSE.txt.
+Unmodified upstream library, downloaded from Maven Central:
+https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar
+Project: https://github.com/zxing/zxing/tree/zxing-3.5.3

@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"sort"
 	"sync"
 	"time"
 )
@@ -22,25 +23,92 @@ type StatsLight struct {
 	Lux     float64 `json:"lux"`
 	Samples int     `json:"samples"`
 }
+
+// These optional aggregates are absent for history without valid idle observations.
+type StatsIdle struct {
+	PCIdleSeconds            *int `json:"pcIdleSeconds,omitempty"`
+	IdleObservedSeconds      *int `json:"idleObservedSeconds,omitempty"`
+	EstimatedSlackingSeconds *int `json:"estimatedSlackingSeconds,omitempty"`
+}
+
+func intValue(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+func statInt(v int) *int { return &v }
+func (x *StatsIdle) record(idle bool, phone int) {
+	observed := intValue(x.IdleObservedSeconds) + 1
+	n := intValue(x.PCIdleSeconds)
+	if idle {
+		n++
+	}
+	x.IdleObservedSeconds = statInt(observed)
+	x.PCIdleSeconds = statInt(n)
+	x.EstimatedSlackingSeconds = statInt(phone + n)
+}
+func (x *StatsIdle) updatePhone(phone int) {
+	if x.IdleObservedSeconds != nil {
+		x.EstimatedSlackingSeconds = statInt(phone + intValue(x.PCIdleSeconds))
+	}
+}
+func (x StatsIdle) valid(phone, computer, capacity int) bool {
+	if x.IdleObservedSeconds == nil {
+		return x.PCIdleSeconds == nil && x.EstimatedSlackingSeconds == nil
+	}
+	return x.PCIdleSeconds != nil && x.EstimatedSlackingSeconds != nil &&
+		*x.IdleObservedSeconds > 0 && *x.IdleObservedSeconds <= capacity &&
+		*x.PCIdleSeconds >= 0 && *x.PCIdleSeconds <= *x.IdleObservedSeconds &&
+		*x.PCIdleSeconds <= capacity-computer && *x.EstimatedSlackingSeconds == phone+*x.PCIdleSeconds
+}
+
 type StatsHour struct {
+	StatsIdle
 	Hour                int `json:"hour"`
 	ComputerSeconds     int `json:"computerSeconds"`
 	PhoneOverlapSeconds int `json:"phoneOverlapSeconds"`
 }
+type StatsPhoneHour struct {
+	Hour                 int `json:"hour"`
+	PhoneObservedSeconds int `json:"phoneObservedSeconds"`
+	PhoneOverlapSeconds  int `json:"phoneOverlapSeconds"`
+}
+type StatsPhone struct {
+	ID                   string           `json:"id"`
+	Name                 string           `json:"name"`
+	PhoneObservedSeconds int              `json:"phoneObservedSeconds"`
+	PhoneOverlapSeconds  int              `json:"phoneOverlapSeconds"`
+	Hours                []StatsPhoneHour `json:"hours"`
+}
+
+const statsDeviceLimit = 16
+
+type statsPhoneState struct {
+	at, since time.Time
+	other     bool
+}
 type StatsDay struct {
-	Date                 string       `json:"date"`
-	TimeZone             string       `json:"timeZone"`
-	ComputerSeconds      int          `json:"computerSeconds"`
-	PhoneOverlapSeconds  int          `json:"phoneOverlapSeconds"`
-	CoverageSeconds      int          `json:"coverageSeconds"`
-	PhoneObservedSeconds int          `json:"phoneObservedSeconds"`
-	Light                []StatsLight `json:"light"`
-	Hours                []StatsHour  `json:"hours"`
-	Estimated            bool         `json:"estimated"`
+	StatsIdle
+	Date                          string       `json:"date"`
+	TimeZone                      string       `json:"timeZone"`
+	ComputerSeconds               int          `json:"computerSeconds"`
+	PhoneOverlapSeconds           int          `json:"phoneOverlapSeconds"`
+	CoverageSeconds               int          `json:"coverageSeconds"`
+	PhoneObservedSeconds          int          `json:"phoneObservedSeconds"`
+	Light                         []StatsLight `json:"light"`
+	Hours                         []StatsHour  `json:"hours"`
+	Phones                        []StatsPhone `json:"phones,omitempty"`
+	UnassignedPhoneOverlapSeconds *int         `json:"unassignedPhoneOverlapSeconds,omitempty"`
+	Estimated                     bool         `json:"estimated"`
 }
 type StatsDisk struct {
 	Enabled bool                `json:"enabled"`
 	Days    map[string]StatsDay `json:"days"`
+}
+type statsNamedPhoneState struct {
+	statsPhoneState
+	name string
 }
 type StatsController struct {
 	mu                           sync.Mutex
@@ -48,8 +116,10 @@ type StatsController struct {
 	remote                       bool
 	phoneAt, phoneSince          time.Time
 	phoneInteractive, phoneOther bool
+	phones                       map[string]statsNamedPhoneState
 	lastTick, lastLight          time.Time
 	lastActive                   bool
+	lastIdleKnown, lastIdleHigh  bool
 	lastSave                     time.Time
 	dirty                        bool
 	save                         func(StatsDisk) error
@@ -77,6 +147,7 @@ func (s *StatsController) resetPhone() {
 	s.phoneSince = time.Time{}
 	s.phoneInteractive = false
 	s.phoneOther = false
+	s.phones = nil
 	s.remote = false
 }
 func (s *StatsController) setRemote(on bool) error {
@@ -117,10 +188,12 @@ func (s *StatsController) setEnabled(on bool, now time.Time) error {
 	s.lastTick = time.Time{}
 	s.lastLight = now
 	s.lastActive = false
+	s.lastIdleKnown, s.lastIdleHigh = false, false
 	s.phoneAt = time.Time{}
 	s.phoneSince = time.Time{}
 	s.phoneInteractive = false
 	s.phoneOther = false
+	s.phones = nil
 	if !on {
 		s.remote = false
 	}
@@ -138,8 +211,10 @@ func (s *StatsController) clear(now time.Time) error {
 	s.lastTick = time.Time{}
 	s.lastLight = now
 	s.lastActive = false
+	s.lastIdleKnown, s.lastIdleHigh = false, false
 	s.phoneAt = time.Time{}
 	s.phoneSince = time.Time{}
+	s.phones = nil
 	return nil
 }
 func localDate(t time.Time) string { return t.Format("2006-01-02") }
@@ -198,6 +273,30 @@ func (s *StatsController) load(d StatsDisk, now time.Time) {
 			last = l.Minute
 		}
 		if ok {
+			// Validate additive extension independently, retaining legitimate legacy history.
+			idleOK := x.StatsIdle.valid(x.PhoneOverlapSeconds, x.ComputerSeconds, x.CoverageSeconds)
+			observed, idle := 0, 0
+			for _, h := range x.Hours {
+				idleOK = idleOK && h.StatsIdle.valid(h.PhoneOverlapSeconds, h.ComputerSeconds, 7200)
+				observed += intValue(h.IdleObservedSeconds)
+				idle += intValue(h.PCIdleSeconds)
+			}
+			if !idleOK || observed != intValue(x.IdleObservedSeconds) || idle != intValue(x.PCIdleSeconds) {
+				x.StatsIdle = StatsIdle{}
+				for i := range x.Hours {
+					x.Hours[i].StatsIdle = StatsIdle{}
+				}
+				s.dirty = true
+			}
+			if !validStatsPhones(x) {
+				x.Phones = nil
+				x.UnassignedPhoneOverlapSeconds = statInt(x.PhoneOverlapSeconds)
+				s.dirty = true
+			} else if len(x.Phones) == 0 && x.UnassignedPhoneOverlapSeconds == nil && x.PhoneObservedSeconds > 0 {
+				// Retain legacy phone totals without claiming identification.
+				x.UnassignedPhoneOverlapSeconds = statInt(x.PhoneOverlapSeconds)
+				s.dirty = true
+			}
 			x.Estimated = true
 			x.TimeZone = statsZone(now)
 			s.disk.Days[key] = x
@@ -206,6 +305,21 @@ func (s *StatsController) load(d StatsDisk, now time.Time) {
 	if len(d.Days) != len(s.disk.Days) {
 		s.dirty = true
 	}
+}
+
+// Sleep/hibernate adds to the inclusive clock only. Allow small timer granularity,
+// but reject gaps over 2.5 s or an unavailable/invalid clock.
+func statsContinuousAwake(awake, full uint64) bool {
+	if full < 7500000 || full > 25000000 || awake > full+250000 {
+		return false
+	}
+	return full <= awake+250000
+}
+func absStatsDuration(v time.Duration) time.Duration {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 func statsLuxValid(v float64) bool { return v >= 0 && v <= 1e6 && !math.IsNaN(v) && !math.IsInf(v, 0) }
 func (s *StatsController) markPhone(now time.Time, interactive, other bool) error {
@@ -245,11 +359,24 @@ func (s *StatsController) snapshot(date string, now time.Time) (StatsDay, bool) 
 	if x, ok := s.disk.Days[date]; ok {
 		x.Hours = append([]StatsHour{}, x.Hours...)
 		x.Light = append([]StatsLight{}, x.Light...)
+		x.Phones = append([]StatsPhone(nil), x.Phones...)
+		for i := range x.Phones {
+			x.Phones[i].Hours = append([]StatsPhoneHour(nil), x.Phones[i].Hours...)
+		}
+		if x.UnassignedPhoneOverlapSeconds != nil {
+			x.UnassignedPhoneOverlapSeconds = statInt(*x.UnassignedPhoneOverlapSeconds)
+		}
 		return x, true
 	}
 	return blankStatsDay(date, now), true
 }
 func (s *StatsController) tick(now time.Time, session, active, alive bool, lux *float64, luxAt time.Time) {
+	s.tickObserved(now, session, active, alive, lux, luxAt, false, false, true)
+}
+
+// awakeInterval certifies uninterrupted awake time between consecutive samples.
+// idleKnown and idleHigh describe the current unlocked active session sample.
+func (s *StatsController) tickObserved(now time.Time, session, active, alive bool, lux *float64, luxAt time.Time, idleKnown, idleHigh, awakeInterval bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.disk.Enabled {
@@ -259,8 +386,18 @@ func (s *StatsController) tick(now time.Time, session, active, alive bool, lux *
 	// Only exact observed whole one-second intervals. Long suspend, clock reversal,
 	// missing previous endpoint, and unknown lock state produce no usage.
 	elapsed := now.Sub(s.lastTick)
-	if !s.lastTick.IsZero() && elapsed >= time.Second && elapsed <= 2500*time.Millisecond {
+	// Every usage/coverage category requires a certified awake interval, not
+	// just the optional idle estimate. Compare wall and monotonic clocks.
+	// On an invalid segment reset the cursor: no later sample may backfill it.
+	wall := time.Duration(0)
+	if !s.lastTick.IsZero() {
+		wall = time.Duration(now.UnixNano() - s.lastTick.UnixNano())
+	}
+	validClock := awakeInterval && wall >= 0 && wall <= 2500*time.Millisecond && absStatsDuration(wall-elapsed) <= 250*time.Millisecond
+	if !s.lastTick.IsZero() && elapsed >= time.Second && elapsed <= 2500*time.Millisecond && validClock && wall >= time.Second {
 		secs := int(elapsed / time.Second)
+		idleSample := session && idleKnown && s.lastIdleKnown
+		high := idleSample && idleHigh && s.lastIdleHigh && !active && !s.lastActive
 		for i := 0; i < secs; i++ {
 			at := s.lastTick.Add(time.Duration(i) * time.Second)
 			key := localDate(at)
@@ -268,7 +405,8 @@ func (s *StatsController) tick(now time.Time, session, active, alive bool, lux *
 			if !ok {
 				d = blankStatsDay(key, at)
 			}
-			if d.CoverageSeconds < 90000 {
+			coverageAdded := d.CoverageSeconds < 90000
+			if coverageAdded {
 				d.CoverageSeconds++
 			}
 			if session && active && s.lastActive && d.ComputerSeconds < 90000 {
@@ -276,23 +414,44 @@ func (s *StatsController) tick(now time.Time, session, active, alive bool, lux *
 				if d.Hours[hour].ComputerSeconds < 7200 {
 					d.ComputerSeconds++
 					d.Hours[hour].ComputerSeconds++
-					if alive && s.phoneInteractive && !s.phoneAt.IsZero() && !at.Before(s.phoneSince) && now.Sub(s.phoneAt) >= 0 && now.Sub(s.phoneAt) <= statsTTL {
-						d.PhoneObservedSeconds++
-						if s.phoneOther {
+					if alive {
+						observed, overlap, unidentified := s.recordPhonesLocked(&d, hour, at, now)
+						if observed {
+							d.PhoneObservedSeconds++
+						}
+						if overlap {
 							d.PhoneOverlapSeconds++
 							d.Hours[hour].PhoneOverlapSeconds++
+							d.StatsIdle.updatePhone(d.PhoneOverlapSeconds)
+							d.Hours[hour].StatsIdle.updatePhone(d.Hours[hour].PhoneOverlapSeconds)
+							if unidentified {
+								d.UnassignedPhoneOverlapSeconds = statInt(intValue(d.UnassignedPhoneOverlapSeconds) + 1)
+							}
 						}
 					}
 				}
+			}
+			// Classifies only the interval AFTER both endpoints meet the idle
+			// threshold. Zero is meaningful only for an actually observed interval.
+			hour := at.Hour()
+			h := &d.Hours[hour]
+			if coverageAdded && idleSample && intValue(d.IdleObservedSeconds) < d.CoverageSeconds &&
+				intValue(h.IdleObservedSeconds) < 7200 &&
+				(!high || intValue(d.PCIdleSeconds)+d.ComputerSeconds < d.CoverageSeconds &&
+					intValue(h.PCIdleSeconds)+h.ComputerSeconds < 7200) {
+				d.StatsIdle.record(high, d.PhoneOverlapSeconds)
+				h.StatsIdle.record(high, h.PhoneOverlapSeconds)
 			}
 			s.disk.Days[key] = d
 			s.dirty = true
 		}
 		s.lastTick = s.lastTick.Add(time.Duration(secs) * time.Second)
-	} else if s.lastTick.IsZero() || elapsed < 0 || elapsed > 2500*time.Millisecond {
+	} else if s.lastTick.IsZero() || elapsed < 0 || elapsed > 2500*time.Millisecond || !validClock || elapsed >= time.Second && wall < time.Second {
 		s.lastTick = now
 	}
 	s.lastActive = session && active
+	s.lastIdleKnown = session && idleKnown
+	s.lastIdleHigh = session && idleKnown && idleHigh
 	if alive && lux != nil && statsLuxValid(*lux) && !luxAt.IsZero() && luxAt.After(s.lastLight) && now.Sub(luxAt) >= 0 && now.Sub(luxAt) <= 12*time.Second {
 		key := localDate(luxAt)
 		if statsDateValid(key, now) {
@@ -357,13 +516,14 @@ func (a *App) statsHTTP(w http.ResponseWriter, r *http.Request, tok string, gene
 		fail(w, 403, "统计不可用")
 		return
 	}
+	actor, identified := actorOf91(r)
 	switch r.URL.Path {
 	case "/v11/stats":
 		if r.Method != "GET" {
 			fail(w, 405, "method not allowed")
 			return
 		}
-		if !s.status(alive).RemoteEnabled {
+		if !s.status(alive).Enabled || (identified && !actor.Grants.Stats) || (!identified && !s.status(alive).RemoteEnabled) {
 			fail(w, 403, "未授权手机查看统计")
 			return
 		}
@@ -380,11 +540,32 @@ func (a *App) statsHTTP(w http.ResponseWriter, r *http.Request, tok string, gene
 		a.mu.Lock()
 		still := a.alive && a.token == tok && a.epoch == generation
 		a.mu.Unlock()
-		if !s.status(still).RemoteEnabled {
+		if !still || !s.status(still).Enabled || (identified && !actor.Grants.Stats) || (!identified && !s.status(still).RemoteEnabled) {
 			fail(w, 403, "未授权手机查看统计")
 			return
 		}
-		reply(w, 200, map[string]any{"ok": true, "date": d.Date, "timeZone": d.TimeZone, "computerSeconds": d.ComputerSeconds, "phoneOverlapSeconds": d.PhoneOverlapSeconds, "coverageSeconds": d.CoverageSeconds, "phoneObservedSeconds": d.PhoneObservedSeconds, "light": d.Light, "hours": d.Hours, "estimated": true})
+		response := map[string]any{"ok": true, "date": d.Date, "timeZone": d.TimeZone, "computerSeconds": d.ComputerSeconds, "phoneOverlapSeconds": d.PhoneOverlapSeconds, "coverageSeconds": d.CoverageSeconds, "phoneObservedSeconds": d.PhoneObservedSeconds, "light": d.Light, "hours": d.Hours, "estimated": true}
+		if d.IdleObservedSeconds != nil {
+			response["pcIdleSeconds"] = *d.PCIdleSeconds
+			response["idleObservedSeconds"] = *d.IdleObservedSeconds
+			response["estimatedSlackingSeconds"] = *d.EstimatedSlackingSeconds
+		}
+		// A stats grant allows PC totals; a device sees only its own identifiable row.
+		if identified {
+			var own []StatsPhone
+			for _, row := range d.Phones {
+				if row.ID == actor.ID {
+					own = append(own, row)
+				}
+			}
+			if own != nil {
+				response["phones"] = own
+			}
+		}
+		if d.UnassignedPhoneOverlapSeconds != nil {
+			response["unassignedPhoneOverlapSeconds"] = *d.UnassignedPhoneOverlapSeconds
+		}
+		reply(w, 200, response)
 	case "/v11/stats/presence":
 		if r.Method != "POST" {
 			fail(w, 405, "method not allowed")
@@ -407,11 +588,155 @@ func (a *App) statsHTTP(w http.ResponseWriter, r *http.Request, tok string, gene
 			fail(w, 403, "未授权")
 			return
 		}
-		if e := s.markPhone(now, *p.Interactive, *p.OtherApp); e != nil {
-			fail(w, 403, e.Error())
+		var err error
+		if identified {
+			if a.multi91 == nil {
+				fail(w, 403, "未授权")
+				return
+			}
+			idx := a.multi91.find91(actor.ID)
+			if idx < 0 {
+				fail(w, 403, "未授权")
+				return
+			}
+			err = s.markPhoneDevice(actor.ID, a.multi91.Devices[idx].Name, now, *p.Interactive, *p.OtherApp)
+		} else {
+			err = s.markPhone(now, *p.Interactive, *p.OtherApp)
+		}
+		if err != nil {
+			fail(w, 403, err.Error())
 			return
 		}
-		a.peer.mark(now)
+		if !identified || actor.Primary {
+			a.peer.mark(now)
+		}
 		reply(w, 200, map[string]any{"ok": true})
 	}
+}
+
+func (s *StatsController) markPhoneDevice(id, name string, now time.Time, interactive, other bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.disk.Enabled {
+		return errors.New("电脑统计未开启")
+	}
+	if !(validID91(id) || id == legacy91) || cleanName91(name) == "" || (!interactive && other) {
+		return errors.New("手机状态无效")
+	}
+	if !interactive {
+		delete(s.phones, id)
+		return nil
+	}
+	if s.phones == nil {
+		s.phones = make(map[string]statsNamedPhoneState)
+	}
+	for k, v := range s.phones {
+		if now.Sub(v.at) > statsTTL || now.Before(v.at) {
+			delete(s.phones, k)
+		}
+	}
+	v, exists := s.phones[id]
+	if !exists && len(s.phones) >= 2 {
+		return errors.New("手机状态无效")
+	}
+	if !exists || v.other != other || v.at.IsZero() {
+		v.since = now
+	}
+	v.at = now
+	v.other = other
+	v.name = name
+	s.phones[id] = v
+	return nil
+}
+func (s *StatsController) resetPhoneDevice(id string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.phones, id)
+}
+func (v statsPhoneState) validAt(at, now time.Time) bool {
+	return !v.at.IsZero() && !at.Before(v.since) && !now.Before(v.at) && now.Sub(v.at) <= statsTTL
+}
+
+// record phones independently, but aggregate overlap/observation as a union.
+func (s *StatsController) recordPhonesLocked(d *StatsDay, hour int, at, now time.Time) (observed, overlap, unidentified bool) {
+	old := statsPhoneState{at: s.phoneAt, since: s.phoneSince, other: s.phoneOther}
+	if s.phoneInteractive && old.validAt(at, now) {
+		observed = true
+		overlap = old.other
+		unidentified = old.other
+	}
+	knownOverlap := false
+	ids := make([]string, 0, len(s.phones))
+	for id := range s.phones {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		v := s.phones[id]
+		if !v.validAt(at, now) {
+			continue
+		}
+		observed = true
+		overlap = overlap || v.other
+		idx := -1
+		for i, row := range d.Phones {
+			if row.ID == id {
+				idx = i
+				break
+			}
+		}
+		if idx < 0 {
+			if len(d.Phones) >= statsDeviceLimit {
+				unidentified = unidentified || v.other
+				continue
+			}
+			row := StatsPhone{ID: id, Name: v.name, Hours: make([]StatsPhoneHour, 24)}
+			for i := range row.Hours {
+				row.Hours[i].Hour = i
+			}
+			d.Phones = append(d.Phones, row)
+			idx = len(d.Phones) - 1
+		}
+		row := &d.Phones[idx]
+		row.Name = v.name
+		h := &row.Hours[hour]
+		row.PhoneObservedSeconds++
+		h.PhoneObservedSeconds++
+		if v.other {
+			row.PhoneOverlapSeconds++
+			h.PhoneOverlapSeconds++
+			knownOverlap = true
+		}
+	}
+	unidentified = unidentified && !knownOverlap
+	return
+}
+func validStatsPhones(d StatsDay) bool {
+	if len(d.Phones) > statsDeviceLimit || d.UnassignedPhoneOverlapSeconds != nil && (intValue(d.UnassignedPhoneOverlapSeconds) < 0 || intValue(d.UnassignedPhoneOverlapSeconds) > d.PhoneOverlapSeconds) {
+		return false
+	}
+	seen := map[string]bool{}
+	sum := intValue(d.UnassignedPhoneOverlapSeconds)
+	for _, row := range d.Phones {
+		if (!(validID91(row.ID) || row.ID == legacy91)) || cleanName91(row.Name) == "" || seen[row.ID] || len(row.Hours) != 24 || row.PhoneObservedSeconds < 1 || row.PhoneObservedSeconds > d.PhoneObservedSeconds || row.PhoneOverlapSeconds < 0 || row.PhoneOverlapSeconds > d.PhoneOverlapSeconds || row.PhoneOverlapSeconds > row.PhoneObservedSeconds {
+			return false
+		}
+		seen[row.ID] = true
+		obs, ov := 0, 0
+		for i, h := range row.Hours {
+			if h.Hour != i || h.PhoneObservedSeconds < 0 || h.PhoneObservedSeconds > d.Hours[i].ComputerSeconds || h.PhoneOverlapSeconds < 0 || h.PhoneOverlapSeconds > d.Hours[i].PhoneOverlapSeconds || h.PhoneOverlapSeconds > h.PhoneObservedSeconds {
+				return false
+			}
+			obs += h.PhoneObservedSeconds
+			ov += h.PhoneOverlapSeconds
+		}
+		if obs != row.PhoneObservedSeconds || ov != row.PhoneOverlapSeconds {
+			return false
+		}
+		sum += row.PhoneOverlapSeconds
+	}
+	return len(d.Phones) == 0 && d.UnassignedPhoneOverlapSeconds == nil || sum >= d.PhoneOverlapSeconds
 }

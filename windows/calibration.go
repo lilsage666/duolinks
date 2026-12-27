@@ -169,6 +169,11 @@ func (a *App) calStart(sensor string) error {
 	if e != nil || d.Total != 1 || d.Count != 1 || d.Actual == nil || d.ID == "" {
 		return errors.New("仅支持一台可读写背光的显示器，暂无法校准")
 	}
+	if quantized, ok := snapCalibration092(levels, d.Levels, lo, hi); !ok {
+		return errors.New("当前亮度范围内没有四个可区分的背光档位")
+	} else {
+		levels = quantized
+	}
 	if a.warmth != nil {
 		if e := a.warmth.pauseForCalibration(); e != nil {
 			return errors.New("暖光未能恢复原始颜色，暂不可校准")

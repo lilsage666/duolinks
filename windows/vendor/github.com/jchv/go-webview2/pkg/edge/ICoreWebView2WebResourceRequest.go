@@ -1,6 +1,7 @@
 package edge
 
 import (
+	"fmt"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -27,17 +28,18 @@ func (i *ICoreWebView2WebResourceRequest) AddRef() uintptr {
 }
 
 func (i *ICoreWebView2WebResourceRequest) GetUri() (string, error) {
-	var err error
 	// Create *uint16 to hold result
 	var _uri *uint16
-	_, _, err = i.vtbl.GetUri.Call(
+	hr, _, _ := i.vtbl.GetUri.Call(
 		uintptr(unsafe.Pointer(i)),
 		uintptr(unsafe.Pointer(&_uri)),
 	)
-	if err != windows.ERROR_SUCCESS {
-		return "", err
+	if int32(hr) < 0 || _uri == nil {
+		return "", fmt.Errorf("GetUri HRESULT 0x%x", uint32(hr))
 	} // Get result and cleanup
 	uri := windows.UTF16PtrToString(_uri)
 	windows.CoTaskMemFree(unsafe.Pointer(_uri))
 	return uri, nil
 }
+
+func (i *ICoreWebView2WebResourceRequest) Release() { i.vtbl.Release.Call(uintptr(unsafe.Pointer(i))) }

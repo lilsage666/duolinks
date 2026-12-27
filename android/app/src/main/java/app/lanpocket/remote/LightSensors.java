@@ -7,15 +7,19 @@ import java.util.*;
 
 /** Roles are user labels only. Sensor capability comes from Android, not model assumptions. */
 final class LightSensors {
+ static final ThreadLocal<Boolean> enumerationUnavailable=ThreadLocal.withInitial(()->false);
+ static Sensor safeDefault(SensorManager sm,int type){try{return sm==null?null:sm.getDefaultSensor(type);}catch(RuntimeException e){DeviceCompatibility.event("MOTION_ENUM_FAILED");return null;}}
+ static List<Sensor> safeList(SensorManager sm,int type){try{List<Sensor> result=sm.getSensorList(type);if(result==null){enumerationUnavailable.set(true);return Collections.emptyList();}return result;}catch(RuntimeException e){enumerationUnavailable.set(true);DeviceCompatibility.event("LIGHT_ENUM_FAILED");return Collections.emptyList();}}
  static final class Channel {
   final Sensor sensor;final String id,name;final boolean rear;final List<Sensor> alternatives;
   Channel(Sensor s,String id){this(s,id,false,Collections.singletonList(s));}
   Channel(Sensor s,String id,boolean rear,List<Sensor> alternatives){sensor=s;this.id=id;this.rear=rear;this.alternatives=alternatives;String n=s.getName()==null?UiLex.s("光照传感器"):s.getName().trim();n=n.replaceAll("[\\r\\n\\u0000]"," ").trim();if(n.isEmpty())n=UiLex.s("光照传感器");name=rear?UiLex.s("后置光感（估算照度）"):n.length()>64?n.substring(0,64):n;}
  }
- static List<Channel> list(Context c){
-  SensorManager sm=(SensorManager)c.getSystemService(Context.SENSOR_SERVICE);List<Channel> out=new ArrayList<>();if(sm==null)return out;
-  List<Sensor> src=new ArrayList<>(sm.getSensorList(Sensor.TYPE_LIGHT));
-  Sensor def=sm.getDefaultSensor(Sensor.TYPE_LIGHT);if(def!=null&&src.remove(def))src.add(0,def);
+ static List<Channel> list(Context c){enumerationUnavailable.set(false);try{return listInternal(c);}catch(RuntimeException e){enumerationUnavailable.set(true);DeviceCompatibility.event("LIGHT_ENUM_FAILED");return Collections.emptyList();}}
+ static List<Channel> listInternal(Context c){
+  SensorManager sm=(SensorManager)c.getSystemService(Context.SENSOR_SERVICE);List<Channel> out=new ArrayList<>();if(sm==null){enumerationUnavailable.set(true);return out;}
+  List<Sensor> src=new ArrayList<>(safeList(sm,Sensor.TYPE_LIGHT));
+  Sensor def=safeDefault(sm,Sensor.TYPE_LIGHT);if(def!=null&&src.remove(def))src.add(0,def);
   Map<String,Integer> counts=new HashMap<>();Map<String,Channel> physical=new LinkedHashMap<>();
   String previous=prefs(c).getString("primary","");
   for(Sensor s:src){String desc=s.getName()+"|"+s.getVendor()+"|"+s.getVersion()+"|"+s.getStringType();
@@ -32,7 +36,7 @@ final class LightSensors {
    }else if(old==null)physical.put(family,ch);else physical.put(family+"|"+ordinal+"|"+ch.id,ch);
   }
   List<Sensor> rear=new ArrayList<>();
-  for(Sensor s:sm.getSensorList(Sensor.TYPE_ALL))if(rearRank(s)<100)rear.add(s);
+  for(Sensor s:safeList(sm,Sensor.TYPE_ALL))if(rearRank(s)<100)rear.add(s);
   rear.sort(Comparator.comparingInt(LightSensors::rearRank));
   for(Channel x:physical.values())if(out.size()<(rear.isEmpty()?4:3))out.add(x);
   if(!rear.isEmpty())out.add(new Channel(rear.get(0),stable("xiaomi|rear|ambient"),true,Collections.unmodifiableList(rear)));

@@ -14,6 +14,30 @@ const wallpaperMaxBytes = 25 * 1024 * 1024
 const wallpaperMaxOutput = 600 * 1024
 
 func validBackgroundMode(s string) bool { return s == "dynamic" || s == "static" || s == "wallpaper" }
+
+// The visual choice "silk" now has one entry point. Existing internal modes
+// remain unchanged so upgrades and downgrades retain their motion preference.
+func silkMode(motion bool) string {
+	if motion {
+		return "dynamic"
+	}
+	return "static"
+}
+func resolveBackground91(mode string, motion bool) (string, bool) {
+	switch mode {
+	case "silk":
+		return silkMode(motion), motion
+	case "dynamic":
+		return mode, true
+	case "static":
+		return mode, false
+	case "wallpaper":
+		return mode, motion
+	default:
+		return silkMode(motion), motion
+	}
+}
+
 func prepareWallpaper(raw []byte) ([]byte, error) {
 	if len(raw) == 0 || len(raw) > wallpaperMaxBytes {
 		return nil, errors.New("图片不超过25 MB")

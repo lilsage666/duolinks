@@ -11,12 +11,19 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
-/** Isolated renderer of the bundled, reviewed WebGL asset. No web content bridges to native. */
+/** Isolated renderer of the bundled, reviewed WebGL asset. No general JS bridge: the local page may signal allowlisted lamp foley only. */
 final class LampViewer extends FrameLayout {
  private static final String LOCAL="file:///android_asset/lamp-standalone.html";
- private WebView web;private TextView error;private boolean ready=false,paused=false,closed=false;
+ private WebView web;private TextView error;private boolean ready=false,paused=true,closed=false;
  private final boolean entrance;private final java.util.function.Consumer<Boolean> entranceReady;private boolean entranceTriggered=false;
  private float lastSent=Float.NaN;private boolean hasSent=false;private Float lux=null;private String appearance=null,lastAppearance=null;
+ private boolean viewportRequested=false,viewportQueued=false,lastViewportSeen=false;
+ private int lastViewportW=0,lastViewportH=0,lastWebW=0,lastWebH=0;
+ private ViewTreeObserver viewportObserver;
+ private final Runnable viewportCheck=()->{viewportQueued=false;syncViewport();};
+ private final Runnable viewportFrame=()->{if(!closed&&ready&&!paused&&visibleViewport(new Rect()))web.evaluateJavascript("if(window.DuoLamp)window.DuoLamp.resize()",null);};
+ private final ViewTreeObserver.OnGlobalLayoutListener viewportLayout=()->queueViewportCheck();
+ private final ViewTreeObserver.OnScrollChangedListener viewportScroll=()->queueViewportCheck();
  private long touchGeneration,hostActivityAt=-1,lastHostSent=-1;private boolean ambientMode=false;private Runnable ambientTouch;private boolean emotion=true,idleMotion=true;private Boolean sentEmotion=null,sentIdle=null;
  LampViewer(Context context){this(context,false,null);}
  LampViewer(Context context,boolean intro,java.util.function.Consumer<Boolean> callback){
@@ -30,7 +37,7 @@ final class LampViewer extends FrameLayout {
   s.setSaveFormData(false);s.setSupportZoom(false);s.setBuiltInZoomControls(false);s.setDisplayZoomControls(false);
   if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);
   w.setDownloadListener((url,userAgent,contentDisposition,mimetype,contentLength)->{});
-  w.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest request){request.deny();}});
+  w.setWebChromeClient(new WebChromeClient(){@Override public boolean onJsPrompt(WebView v,String url,String message,String id,JsPromptResult result){result.confirm("");if(LOCAL.equals(url)&&"duolinks-foley-91".equals(message)&&id!=null&&id.startsWith("lamp_")&&UiEffects.known(id)&&v==web&&!closed&&!paused&&ready&&isShown()&&hasWindowFocus()&&context instanceof MainActivity)((MainActivity)context).materialFeedback(LampViewer.this,id);return true;}@Override public void onPermissionRequest(PermissionRequest request){request.deny();}});
   w.setWebViewClient(new WebViewClient(){
     @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest q){return true;}
     @Override public boolean shouldOverrideUrlLoading(WebView v,String q){return true;}
@@ -38,9 +45,9 @@ final class LampViewer extends FrameLayout {
       String u=r.getUrl().toString();if(LOCAL.equals(u))return null;
       return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
-    @Override public void onPageFinished(WebView v,String url){if(closed||!LOCAL.equals(url))return;ready=true;sendAmbient();flushHostActivity();sendInteractionOptions();applyPaused();sendAppearance();if(entrance&&!entranceTriggered){entranceTriggered=true;v.evaluateJavascript("(function(){return !!(window.DuoLamp&&typeof window.DuoLamp.playEntrance==='function'&&window.DuoLamp.playEntrance({force:true}))})()",result->{if(entranceReady!=null&&!closed)entranceReady.accept("true".equals(result));});}v.evaluateJavascript("(function(){return typeof window.DuoLamp !== 'undefined' && typeof window.DuoLamp.setAppearance === 'function' && typeof window.DuoLamp.noteActivity === 'function'})()",value->{if(!"true".equals(value))fallback(UiLex.s("此设备无法加载三维台灯"));});}
+    @Override public void onPageFinished(WebView v,String url){if(closed||!LOCAL.equals(url))return;ready=true;queueViewportCheck();v.evaluateJavascript("if(!window.__duoFoley91){window.__duoFoley91=true;window.addEventListener('duo-lamp-foley',function(e){if(e.detail&&typeof e.detail.id==='string')window.prompt('duolinks-foley-91',e.detail.id);});}",null);sendAmbient();flushHostActivity();sendInteractionOptions();applyPaused();sendAppearance();if(entrance&&!entranceTriggered){entranceTriggered=true;v.evaluateJavascript("(function(){return !!(window.DuoLamp&&typeof window.DuoLamp.playEntrance==='function'&&window.DuoLamp.playEntrance({force:true}))})()",result->{if(entranceReady!=null&&!closed)entranceReady.accept("true".equals(result));});}v.evaluateJavascript("(function(){return typeof window.DuoLamp !== 'undefined' && typeof window.DuoLamp.setAppearance === 'function' && typeof window.DuoLamp.noteActivity === 'function'})()",value->{if(!"true".equals(value))fallback(UiLex.s("此设备无法加载三维台灯"));});}
     @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame())fallback(UiLex.s("此设备暂无法显示三维台灯"));}
-    @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){if(closed||web!=v)return true;ready=false;removeView(v);web=null;v.destroy();error.setText(UiLex.s("三维渲染不可用 · 照度仍可正常使用"));error.setVisibility(ambientMode?GONE:VISIBLE);return true;}
+    @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){if(closed||web!=v)return true;ready=false;removeView(v);web=null;v.destroy();DeviceCompatibility.event("LAMP_UNAVAILABLE");error.setText(UiLex.s("三维渲染不可用 · 照度仍可正常使用"));error.setVisibility(ambientMode?GONE:VISIBLE);return true;}
   });
   w.setOnLongClickListener(v->true);
   w.setOnTouchListener((v,e)->{int a=e.getActionMasked();if(a==MotionEvent.ACTION_DOWN)touchGeneration++;if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN||a==MotionEvent.ACTION_MOVE)requestDisallowInterceptTouchEvent(true);if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL){requestDisallowInterceptTouchEvent(false);final long g=touchGeneration;final boolean cancel=a==MotionEvent.ACTION_CANCEL;
@@ -79,19 +86,39 @@ final class LampViewer extends FrameLayout {
  void reactBrightness(){
   if(ready&&!paused&&!closed&&web!=null)web.evaluateJavascript("if(window.DuoLamp){window.DuoLamp.react('brightness')}",null);
  }
- void viewport(boolean pageVisible){Rect r=new Rect();boolean seen=pageVisible&&isShown()&&getGlobalVisibleRect(r)&&r.height()>12;setPaused(!seen);if(seen)flushHostActivity();}
+ void viewport(boolean pageVisible){viewportRequested=pageVisible;syncViewport();}
+ private void queueViewportCheck(){if(closed||viewportQueued||!isAttachedToWindow())return;viewportQueued=true;post(viewportCheck);}
+ private void queueViewportFrame(){removeCallbacks(viewportFrame);if(!closed&&ready&&!paused)postDelayed(viewportFrame,64);}
+ // The actual visible wrapper is authoritative; WebView/Surface dimensions can be delayed
+ // during multi-window attachment. JS still waits for a real positive DOM/framebuffer size.
+ private boolean visibleViewport(Rect bounds){return web!=null&&web.getVisibility()==View.VISIBLE&&isAttachedToWindow()&&isShown()&&getGlobalVisibleRect(bounds)&&bounds.width()>2&&bounds.height()>12;}
+ private void syncViewport(){
+  if(closed||web==null)return;Rect r=new Rect();
+  boolean physical=visibleViewport(r);int w=getWidth()>2?getWidth():r.width(),h=getHeight()>2?getHeight():r.height();
+  int ww=web.getWidth(),wh=web.getHeight();
+  boolean resized=w!=lastViewportW||h!=lastViewportH||ww!=lastWebW||wh!=lastWebH,seen=physical&&(ambientMode?!paused:viewportRequested);
+  boolean entered=seen&&!lastViewportSeen;lastViewportW=w;lastViewportH=h;lastWebW=ww;lastWebH=wh;lastViewportSeen=seen;
+  // AOD has its own activity / power / reduced-motion gate; never override it.
+  if(!ambientMode)setPaused(!seen);
+  if(seen){flushHostActivity();if(entered||resized)queueViewportFrame();}
+ }
+ @Override protected void onAttachedToWindow(){super.onAttachedToWindow();viewportObserver=getViewTreeObserver();if(viewportObserver.isAlive()){viewportObserver.addOnGlobalLayoutListener(viewportLayout);viewportObserver.addOnScrollChangedListener(viewportScroll);}queueViewportCheck();}
+ @Override protected void onDetachedFromWindow(){if(viewportObserver!=null&&viewportObserver.isAlive()){viewportObserver.removeOnGlobalLayoutListener(viewportLayout);viewportObserver.removeOnScrollChangedListener(viewportScroll);}viewportObserver=null;viewportRequested=false;lastViewportSeen=false;lastViewportW=lastViewportH=lastWebW=lastWebH=0;removeCallbacks(viewportCheck);removeCallbacks(viewportFrame);viewportQueued=false;if(!closed)setPaused(true);super.onDetachedFromWindow();}
+ @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);queueViewportCheck();}
+ @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);queueViewportCheck();}
+ 
  void setPaused(boolean pause){if(paused==pause)return;if(pause)touchGeneration++;paused=pause;applyPaused();}
  private void applyPaused(){
   if(closed||web==null||web.getVisibility()!=View.VISIBLE)return;
   if(!paused){web.onResume();flushHostActivity();}
   if(ready)web.evaluateJavascript("if(window.DuoLamp){window.DuoLamp.setPaused("+Boolean.toString(paused)+")}",null);
-  if(paused)web.onPause();else{sendAppearance();if(appearance==null)sendLux(true);}
+  if(paused){removeCallbacks(viewportFrame);web.onPause();}else{sendAppearance();if(appearance==null)sendLux(true);queueViewportFrame();}
  }
  @Override public boolean dispatchTouchEvent(MotionEvent event){if(ambientTouch!=null)ambientTouch.run();return super.dispatchTouchEvent(event);}
  private void fallback(String message){
-  if(closed)return;ready=false;paused=true;if(entrance&&entranceReady!=null)entranceReady.accept(false);error.setText(message);error.setVisibility(ambientMode?GONE:VISIBLE);if(web!=null){web.setVisibility(GONE);web.onPause();}
+  if(closed)return;ready=false;paused=true;if(entrance&&entranceReady!=null)entranceReady.accept(false);DeviceCompatibility.event("LAMP_UNAVAILABLE");error.setText(message);error.setVisibility(ambientMode?GONE:VISIBLE);if(web!=null){web.setVisibility(GONE);web.onPause();}
  }
  void dispose(){
-  if(closed)return;touchGeneration++;closed=true;ready=false;WebView w=web;web=null;if(w==null)return;try{w.stopLoading();w.evaluateJavascript("if(window.DuoLamp){window.DuoLamp.dispose()}",null);w.onPause();w.clearHistory();removeView(w);w.destroy();}catch(Exception ignored){}
+  if(closed)return;touchGeneration++;closed=true;ready=false;removeCallbacks(viewportCheck);removeCallbacks(viewportFrame);viewportQueued=false;if(viewportObserver!=null&&viewportObserver.isAlive()){viewportObserver.removeOnGlobalLayoutListener(viewportLayout);viewportObserver.removeOnScrollChangedListener(viewportScroll);}viewportObserver=null;WebView w=web;web=null;if(w==null)return;try{w.stopLoading();w.evaluateJavascript("if(window.DuoLamp){window.DuoLamp.dispose()}",null);w.onPause();w.clearHistory();removeView(w);w.destroy();}catch(Exception ignored){}
  }
 }

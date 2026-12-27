@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -44,7 +45,7 @@ type WarmthStatus struct {
 	Supported     bool   `json:"supported"`
 	RemoteEnabled bool   `json:"remoteEnabled"`
 	Effective     *int   `json:"effective"`
-	Reason        string `json:"reason,omitempty"`
+	Reason        string `json:"reason"` // Empty explicitly clears an earlier probing/compatibility notice.
 }
 
 func defaultWarmth() WarmthProfile {
@@ -167,6 +168,7 @@ func warmGamma(r GammaRamp, level int) GammaRamp {
 
 type WarmthController struct {
 	mu                            sync.Mutex
+	statusSnapshot                atomic.Pointer[WarmthStatus]
 	resumePending                 bool
 	ambientLux                    float64
 	ambientFresh                  bool
@@ -185,15 +187,51 @@ type WarmthController struct {
 }
 
 func newWarmth() *WarmthController {
-	return &WarmthController{profile: defaultWarmth(), reason: "正在检测显示器兼容性"}
+	w := &WarmthController{profile: defaultWarmth(), reason: "正在检测显示器兼容性"}
+	w.publishStatusLocked()
+	return w
 }
+
+// Snapshot the last confirmed warmth state. Status and light heartbeats must
+// never wait on a potentially slow display driver while the app mutex is held.
+// The caller's current authorization is applied separately; no cached grant.
+func (w *WarmthController) statusLocked() WarmthStatus {
+	var effective *int
+	if w.effective != nil {
+		v := *w.effective
+		effective = &v
+	}
+	return WarmthStatus{WarmthProfile: normalizeWarmth46(w.profile), Version: 46, AmbientFresh: w.ambientFresh, ResumePending: w.resumePending, Enhanced: true, Continuous: true, Supported: w.supported, Effective: effective, Reason: w.reason}
+}
+func (w *WarmthController) publishStatusLocked() { s := w.statusLocked(); w.statusSnapshot.Store(&s) }
+func (w *WarmthController) publishAndUnlock()    { w.publishStatusLocked(); w.mu.Unlock() }
 func (w *WarmthController) status(remote bool) WarmthStatus {
 	if w == nil {
 		return WarmthStatus{WarmthProfile: defaultWarmth(), Version: 46, Enhanced: true, Continuous: true, Reason: "此显示器暂不支持暖光"}
 	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return WarmthStatus{WarmthProfile: normalizeWarmth46(w.profile), Version: 46, AmbientFresh: w.ambientFresh, ResumePending: w.resumePending, Enhanced: true, Continuous: true, Supported: w.supported, RemoteEnabled: remote && w.supported, Effective: w.effective, Reason: w.reason}
+	if w.mu.TryLock() {
+		s := w.statusLocked()
+		w.statusSnapshot.Store(&s)
+		w.mu.Unlock()
+		out := s
+		if out.Effective != nil {
+			v := *out.Effective
+			out.Effective = &v
+		}
+		out.RemoteEnabled = remote && out.Supported
+		return out
+	}
+	s := w.statusSnapshot.Load()
+	if s == nil {
+		return WarmthStatus{WarmthProfile: defaultWarmth(), Version: 46, Enhanced: true, Continuous: true, Reason: "正在检测显示器兼容性"}
+	}
+	out := *s
+	if out.Effective != nil {
+		v := *out.Effective
+		out.Effective = &v
+	}
+	out.RemoteEnabled = remote && out.Supported
+	return out
 }
 func (w *WarmthController) inspectLocked() (GammaState, error) {
 	if w.query == nil || w.write == nil {
@@ -278,7 +316,7 @@ func (w *WarmthController) tick(now time.Time, paused bool) {
 		return
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	defer w.publishAndUnlock()
 	w.tickLocked(now, paused)
 }
 func (w *WarmthController) tickLocked(now time.Time, paused bool) {
@@ -412,7 +450,7 @@ func (w *WarmthController) configure(p WarmthProfile, now time.Time) error {
 		return errors.New("暖光不可用")
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	defer w.publishAndUnlock()
 	if !validWarmth(p) {
 		return errors.New("无效暖光设置")
 	}
@@ -453,7 +491,7 @@ func (w *WarmthController) pauseForCalibration() error {
 		return nil
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	defer w.publishAndUnlock()
 	if e := w.restoreLocked(); e != nil {
 		return e
 	}
@@ -466,7 +504,7 @@ func (w *WarmthController) shutdown() {
 		return
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	defer w.publishAndUnlock()
 	desired := w.profile.Enabled || w.resumePending
 	e := w.restoreLocked()
 	w.profile.Enabled = false

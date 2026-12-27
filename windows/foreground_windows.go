@@ -398,15 +398,7 @@ func followAction(t ForegroundTarget, v Action) error {
 	if v.Kind != "mouse" {
 		return errors.New("不支持的前台动作")
 	}
-	var flags uint32
-	switch v.Value {
-	case "left":
-		flags = 2
-	case "right":
-		flags = 8
-	case "middle":
-		flags = 32
-	default:
+	if _, ok := mouseClickFlags91(v.Value); !ok {
 		return errors.New("未知鼠标动作")
 	}
 	var p point
@@ -426,9 +418,14 @@ func followAction(t ForegroundTarget, v Action) error {
 	if r == 0 || q != p {
 		return errors.New("鼠标位置已改变")
 	}
-	u32.NewProc("mouse_event").Call(uintptr(flags), 0, 0, 0, 0)
-	u32.NewProc("mouse_event").Call(uintptr(flags<<1), 0, 0, 0, 0)
-	return nil
+	if !repeatActionForeground(t, v) || !modifiersClear() {
+		return errors.New("前台或焦点已改变")
+	}
+	r, _, _ = u32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&q)))
+	if r == 0 || q != p {
+		return errors.New("鼠标位置已改变")
+	}
+	return sendMouseClick91(v.Value)
 }
 func followInsert(t ForegroundTarget, s string) error {
 	if !repeatForeground(t) || !modifiersClear() {

@@ -8,7 +8,7 @@ public class V13AodSoundTest{
   Workbench.Tile group=Workbench.combination("Group",Arrays.asList("a","b"),c);ok(Workbench.add(tiles,group),"add custom combination for AOD full list");
   for(int i=0;i<20;i++)Workbench.add(tiles,new Workbench.Tile("action","自定义"+i,Collections.singletonList("custom"+i)));
   ok(tiles.size()==33&&Workbench.load(Workbench.save(tiles)).get(12).ids.equals(group.ids),"all custom tiles and order retained");
-  for(int w:new int[]{240,320,390,420}){int max=AodPolicy.boardWidth(w),cols=AodPolicy.boardCols(max),size=AodPolicy.tileSize(max,cols);ok(size>=48&&(size+8)*cols<=max,"safe tile width "+w+"dp");int rows=AodPolicy.rows(tiles.size(),cols);ok(rows*cols>=tiles.size()&&(rows-1)*cols<tiles.size(),"grid rows include entire list "+w+"dp");}
+  for(int w:new int[]{240,320,390,420}){int max=AodPolicy.boardWidth(w),cols=AodPolicy.boardCols(max),size=AodPolicy.tileSize(max-8,cols);ok(size>=48&&size*cols+(cols-1)*8<=max-8,"safe tile width "+w+"dp");int rows=AodPolicy.rows(tiles.size(),cols);ok(rows*cols>=tiles.size()&&(rows-1)*cols<tiles.size(),"grid rows include entire list "+w+"dp");}
   ok(AodPolicy.rows(0,3)==0,"empty user layout stays empty");ok(AodPolicy.groupHeight(390)<390,"compact black viewport scrolls not crops");
   ok(SoundProfile.index("thock")==0&&SoundProfile.index("clack")==1&&SoundProfile.index("tactile")==2&&SoundProfile.index("clicky")==3&&SoundProfile.index("off")==4,"five persisted sound choices");
   ok(SoundProfile.normalize("invalid").equals("tactile"),"old invalid sound preference sensible fallback");

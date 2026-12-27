@@ -1,0 +1,146 @@
+{
+  "A_key_round": {
+    "source": "topre",
+    "start_s": 0.185,
+    "duration_s": 0.132,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.34
+  },
+  "A_key_square": {
+    "source": "topre",
+    "start_s": 76.265,
+    "duration_s": 0.145,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.37
+  },
+  "A_key_wide": {
+    "source": "topre",
+    "start_s": 45.065,
+    "duration_s": 0.155,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 0.93,
+    "peak": 0.41
+  },
+  "A_key_tall": {
+    "source": "topre",
+    "start_s": 19.965,
+    "duration_s": 0.155,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 0.96,
+    "peak": 0.38
+  },
+  "A_key_large": {
+    "source": "topre",
+    "start_s": 0.465,
+    "duration_s": 0.167,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 0.92,
+    "peak": 0.44
+  },
+  "B_key_round": {
+    "source": "hako",
+    "start_s": 93.285,
+    "duration_s": 0.126,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.34
+  },
+  "B_key_square": {
+    "source": "hako",
+    "start_s": 70.625,
+    "duration_s": 0.145,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.38
+  },
+  "B_key_wide": {
+    "source": "mechanical",
+    "start_s": 0.065,
+    "duration_s": 0.155,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 0.96,
+    "peak": 0.43
+  },
+  "B_key_tall": {
+    "source": "hako",
+    "start_s": 1.385,
+    "duration_s": 0.155,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 0.96,
+    "peak": 0.39
+  },
+  "B_key_large": {
+    "source": "mechanical",
+    "start_s": 0.065,
+    "duration_s": 0.175,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 0.88,
+    "peak": 0.45
+  },
+  "rotary_tick": {
+    "source": "rotary",
+    "start_s": 2.575,
+    "duration_s": 0.072,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.23
+  },
+  "switch_on": {
+    "source": "switch",
+    "start_s": 0.855,
+    "duration_s": 0.145,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.34
+  },
+  "switch_off": {
+    "source": "switch",
+    "start_s": 9.085,
+    "duration_s": 0.145,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.31
+  },
+  "lamp_joint": {
+    "source": "hinge",
+    "start_s": 2.615,
+    "duration_s": 0.22,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1.05,
+    "peak": 0.12
+  },
+  "lamp_spring": {
+    "source": "spring",
+    "start_s": 13.565,
+    "duration_s": 0.18,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.18
+  },
+  "lamp_land": {
+    "source": "wood",
+    "start_s": 0.265,
+    "duration_s": 0.16,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1,
+    "peak": 0.27
+  },
+  "lamp_nod": {
+    "source": "wood",
+    "start_s": 9.995,
+    "duration_s": 0.125,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1.15,
+    "peak": 0.15
+  },
+  "lamp_shy": {
+    "source": "hinge",
+    "start_s": 2.515,
+    "duration_s": 0.21,
+    "processing": "mono 48 kHz; EQ; short fades; peak matched",
+    "playback_rate": 1.13,
+    "peak": 0.11
+  }
+}

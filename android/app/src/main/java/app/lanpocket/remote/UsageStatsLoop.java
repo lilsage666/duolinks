@@ -12,7 +12,7 @@ final class UsageStatsLoop {
  void start(){running=true;note=UiLex.s("等待活动证据");timer=worker.scheduleWithFixedDelay(this::tick,0,250,TimeUnit.MILLISECONDS);}
  void sample(float x,float y,float z,long now){if(active)classifier.sample(x,y,z,now);}
  boolean interactive(){return active&&power!=null&&power.isInteractive()&&(guard==null||!guard.isKeyguardLocked())&&!power.isPowerSaveMode();}
- boolean candidate(){return DailyStats.candidate(active,PresenceLoop.appForeground,interactive(),false,false,classifier.state(SystemClock.elapsedRealtime()));}
+ boolean candidate(){return DailyStats.candidate(active,AppVisibility.foreground(),interactive(),false,false,classifier.state(SystemClock.elapsedRealtime()));}
  void networkChanged(){next=0;}
  private void tick(){if(!active)return;long now=SystemClock.elapsedRealtime();boolean value=candidate(),interaction=interactive();
   // A newly negative state immediately revokes the prior estimated activity; otherwise 5-second heartbeat.

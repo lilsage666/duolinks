@@ -58,7 +58,21 @@ func (a *App) workbenchHTTP(w http.ResponseWriter, r *http.Request, tok string, 
 			fail(w, 403, "service stopped")
 			return
 		}
-		reply(w, 200, map[string]any{"ok": true, "sysEnabled": a.sysEnabled, "launchEnabled": a.launchEnabled, "editorEnabled": a.remote && a.actionEnabled, "actions": a.workbenchListLocked()})
+		list := a.workbenchListLocked()
+		sys, launch, editor := a.sysEnabled, a.launchEnabled, a.remote && a.actionEnabled
+		if actor, ok := actorOf91(r); ok {
+			out := []Action{}
+			for _, item := range list {
+				if allowsAction91(actor.Grants, item) {
+					out = append(out, item)
+				}
+			}
+			list = out
+			sys = sys && actor.Grants.System
+			launch = launch && actor.Grants.Launch
+			editor = editor && actor.Grants.Remote && actor.Grants.Actions
+		}
+		reply(w, 200, map[string]any{"ok": true, "sysEnabled": sys, "launchEnabled": launch, "editorEnabled": editor, "actions": list})
 		return
 	}
 	if r.Method != "POST" {
@@ -75,6 +89,24 @@ func (a *App) workbenchHTTP(w http.ResponseWriter, r *http.Request, tok string, 
 	if p.Trigger != "" && p.Trigger != "tap" && p.Trigger != "gesture" {
 		fail(w, 400, "invalid trigger")
 		return
+	}
+	if actor, ok := actorOf91(r); ok {
+		a.mu.Lock()
+		list := a.workbenchListLocked()
+		a.mu.Unlock()
+		for _, id := range p.IDs {
+			allowed := false
+			for _, item := range list {
+				if id == item.ID && allowsAction91(actor.Grants, item) {
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				fail(w, 403, "device action not authorized")
+				return
+			}
+		}
 	}
 	if containsAppVoice(p.IDs) {
 		a.appVoiceHTTP(w, r, tok, epoch, p.IDs, p.Trigger)

@@ -29,7 +29,7 @@ func normalizeWarmth46(p WarmthProfile) WarmthProfile {
 }
 func (w *WarmthController) setLux46(now time.Time, lux float64, fresh bool) {
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	defer w.publishAndUnlock()
 	if !fresh || ambientRecommendation(lux, 0, 100, 0) < 0 {
 		w.ambientFresh = false
 		w.ambientTime = time.Time{}

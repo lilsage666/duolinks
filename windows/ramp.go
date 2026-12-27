@@ -179,6 +179,17 @@ func (a *App) tick() {
 	}
 	a.advanceFilterLocked(now)
 	target := a.recommendLocked()
+	lo, hi, validBounds := a.offsets.bounds(a.min, a.max)
+	if !validBounds {
+		lo, hi, _ = BrightnessOffsets{}.bounds(a.min, a.max)
+	}
+	levels, reachable := boundedLevels092(a.display.Levels, lo, hi)
+	if !reachable {
+		a.clearRampLocked()
+		a.brightness = "当前范围无可达亮度档位"
+		a.mu.Unlock()
+		return
+	}
 	cur := a.applied
 	if a.display.Actual != nil {
 		cur = *a.display.Actual
@@ -209,7 +220,7 @@ func (a *App) tick() {
 	if dt > 1600*time.Millisecond {
 		dt = 1600 * time.Millisecond
 	}
-	n, ok := nextRampStep(cur, target, dt, a.display.Levels)
+	n, ok := nextRampStep(cur, target, dt, levels)
 	// For legacy test backend first known write uses target.
 	if a.queryFn == nil && a.applied < 0 {
 		n = target
@@ -223,6 +234,9 @@ func (a *App) tick() {
 	a.rampAt = now
 	ep := a.epoch
 	step, single, set := a.stepFn, a.singleSetFn, a.setFn
+	if a.exactStepFn != nil {
+		step = a.exactStepFn
+	}
 	a.mu.Unlock()
 	var observed DisplayState
 	var e error

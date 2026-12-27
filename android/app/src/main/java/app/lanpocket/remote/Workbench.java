@@ -59,6 +59,13 @@ final class Workbench {
   return out;
  }
  static List<Tile> defaults(){List<Tile> l=new ArrayList<>();l.add(new Tile("voice","语音输入",Collections.emptyList()));for(int i=0;i<KEY_IDS.length;i++)l.add(new Tile("key",KEY_LABELS[i],Collections.singletonList(KEY_IDS[i])));for(int i=0;i<SYS_IDS.length;i++)l.add(new Tile("action",SYS_LABELS[i],Collections.singletonList(SYS_IDS[i])));return l;}
+ static List<Tile> template91(){String[] ids={"up","","tab","down","escape","ctrl_c","enter","edit.app_voice","sys.screenshot_full","sys.win","sys.prev_track","sys.play_pause","sys.next_track","sys.mute","sys.volume_down","sys.volume_up"};
+ String[] labels={"上一项","语音输入","Tab","下一项","Esc","停止","Enter","应用语音","全屏截图","Win","上一首","播放 / 暂停","下一首","静音","音量−","音量＋"};List<Tile> l=new ArrayList<>();for(int i=0;i<ids.length;i++){String id=ids[i];l.add(new Tile(id.isEmpty()?"voice":Arrays.asList(KEY_IDS).contains(id)?"key":"action",labels[i],id.isEmpty()?Collections.emptyList():Collections.singletonList(id),i==6?2:1,i==1?2:1));}return l;}
+ static boolean isTemplate91(List<Tile> current){if(current==null||current.size()!=16)return false;List<Tile> defaults=template91();for(int i=0;i<current.size();i++){Tile a=current.get(i),b=defaults.get(i);if(!a.identity().equals(b.identity())||a.spanW!=b.spanW||a.spanH!=b.spanH)return false;}return true;}
+ // PC-specific IDs and groups cannot be trusted on another PC; retain all ordinary
+ // keys, system/editor tiles and their exact relative order, labels and dimensions.
+ static List<Tile> genericLayout(List<Tile> source){List<Tile> out=new ArrayList<>();for(Tile t:source)if(!t.type.equals("action")||t.ids.size()==1&&(fixedSystem(t.ids.get(0))||fixedEditor(t.ids.get(0))))out.add(t);return out;}
+ static List<Tile> savedOrTemplate(String json){return json==null?template91():load(json);}
  static boolean addAppVoice(List<Tile> tiles,Catalogue catalogue){if(!catalogue.available||!catalogue.actions.containsKey("edit.app_voice"))return false;return add(tiles,new Tile("action","应用语音",Collections.singletonList("edit.app_voice")));}
  static boolean supportsQuickCapture(Catalogue catalogue){return catalogue.available&&catalogue.actions.containsKey("sys.screenshot_window")&&catalogue.actions.containsKey("sys.screenshot_full");}
  static boolean migrateCapture(List<Tile> tiles,Catalogue catalogue){

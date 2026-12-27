@@ -1,0 +1,14 @@
+package app.lanpocket.remote;
+import org.json.*;
+public final class V0903StatsTest {
+ static int checks; static void ok(boolean x){checks++;if(!x)throw new AssertionError("case "+checks);}
+ static JSONObject base()throws Exception{return new JSONObject().put("ok",true).put("date","2026-12-25").put("computerSeconds",3600).put("phoneOverlapSeconds",600).put("coverageSeconds",7200).put("phoneObservedSeconds",900).put("light",new JSONArray()).put("hours",new JSONArray().put(new JSONObject().put("hour",8).put("computerSeconds",1200).put("phoneOverlapSeconds",600)).put(new JSONObject().put("hour",9).put("computerSeconds",0).put("phoneOverlapSeconds",0)));}
+ static JSONObject fields(JSONObject j,int idle,int seen,int total)throws Exception{return j.put("pcIdleSeconds",idle).put("idleObservedSeconds",seen).put("estimatedSlackingSeconds",total);}
+ public static void main(String[] args)throws Exception{
+  JSONObject j=base();DailyStats d=new DailyStats(j);ok(!d.idle.available&&d.phone==600&&d.phoneObserved);ok(!d.hours.get(0).idle.available);ok(StatsVisual.idleDuration(d,true).equals("未统计"));
+  fields(j,1200,4800,1800);fields(j.getJSONArray("hours").getJSONObject(0),0,1200,600);fields(j.getJSONArray("hours").getJSONObject(1),1200,1200,1200);d=new DailyStats(j);ok(d.idle.available&&d.idle.total==1800&&d.idle.idle==1200&&d.phone==600&&d.computer==3600);ok(d.hours.get(0).idle.available&&d.hours.get(0).idle.idle==0);ok(d.hours.get(1).idle.available&&d.hours.get(1).computer==0);ok(StatsVisual.hourDetail(d,9).contains("0h 20m"));ok(StatsVisual.idleDuration(d,true).equals("0h 30m"));ok(StatsVisual.idleDuration(d,false).equals("0h 20m"));
+  ok(new DailyStats(fields(base(),0,3600,600)).idle.available);ok(!new DailyStats(fields(base(),0,0,600)).idle.available);ok(!new DailyStats(fields(base(),600,500,1200)).idle.available);ok(!new DailyStats(fields(base(),600,900,600)).idle.available);ok(!new DailyStats(fields(base(),600,900,1201)).idle.available);ok(!new DailyStats(fields(base(),-1,900,599)).idle.available);ok(!new DailyStats(fields(base(),600,900,1200).put("pcIdleSeconds",600.5)).idle.available);ok(!new DailyStats(fields(base(),600,900,1200).put("idleObservedSeconds","900")).idle.available);JSONObject missing=fields(base(),600,900,1200);missing.remove("estimatedSlackingSeconds");ok(!new DailyStats(missing).idle.available);ok(!new DailyStats(fields(base(),90001,93600,90601)).idle.available);
+  JSONObject partial=fields(base(),600,900,1200);ok(new DailyStats(partial).idle.available&&!new DailyStats(partial).hours.get(1).idle.available);UiLex.english=true;ok(StatsVisual.idleDuration(new DailyStats(base()),true).equals("Not recorded"));ok(UiLex.s("可能摸鱼时间（估算）").equals("Possible slacking (est.)"));ok(UiLex.ZH.length==UiLex.EN.length);UiLex.english=false;
+  ok(StatsVisual.maxHour(new DailyStats(j))==3600);System.out.println("TOTAL "+checks+" v0.90.3 statistics checks");
+ }
+}

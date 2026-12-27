@@ -135,6 +135,9 @@ func (a *App) applyHold45(token string, p HoldRequest) (HoldView, int, error) {
 		if a.hold == nil {
 			return fail("未锁定亮度")
 		}
+		if a.hold.NightlyPending {
+			return fail("正在确认每晚锁定亮度；可解除锁定")
+		}
 		d, src, e := a.holdDeadlineLocked(p, now)
 		if e != nil {
 			return zero, 400, e
@@ -153,6 +156,7 @@ func (a *App) applyHold45(token string, p HoldRequest) (HoldView, int, error) {
 		return a.holdViewLocked(a.hold, true, now), 200, nil
 	}
 	n := a.nightly
+	n.Status = ""
 	switch p.Action {
 	case "nightlyDisable":
 		n.Enabled = false
@@ -186,6 +190,9 @@ func (a *App) applyHold45(token string, p HoldRequest) (HoldView, int, error) {
 			return zero, c, e
 		}
 		v := *o.Actual
+		if v < 20 {
+			return fail("每晚锁定目标须为20–100%")
+		}
 		n.Target = &v
 		n.DisplayID = id
 		n.Remote = token != ""
@@ -196,7 +203,9 @@ func (a *App) applyHold45(token string, p HoldRequest) (HoldView, int, error) {
 	a.manualSerial++
 	if p.Action == "nightlyDisable" && a.hold != nil && a.hold.Nightly {
 		h := *a.hold
-		h.Nightly = false
+		if !h.NightlyPending {
+			h.Nightly = false
+		}
 		h.Deadline = now.Add(time.Second)
 		h.Created = now
 		h.Until = "duration"
@@ -209,6 +218,10 @@ func (a *App) applyHold45(token string, p HoldRequest) (HoldView, int, error) {
 func (a *App) nightlyTickLocked(now time.Time) {
 	p := a.nightly
 	if !p.Enabled || p.Target == nil || p.DisplayID == "" || !a.alive || a.cal.Active || a.recovery || a.presence.Active || a.presence.Recovery != nil {
+		return
+	}
+	if *p.Target < 20 || *p.Target > 100 {
+		a.nightly.Status = "每晚锁定目标须为20–100%"
 		return
 	}
 	_, end, key, ok := a.nightlyWindow(now)
@@ -224,39 +237,95 @@ func (a *App) nightlyTickLocked(now time.Time) {
 		return
 	}
 	p.Last = key
+	p.Status = ""
 	if a.saveNightlyLocked(p) != nil {
 		return
 	}
 	q, step, set, id, seq := a.queryFn, a.stepFn, a.singleSetFn, p.DisplayID, a.manualSerial
+	if a.exactStepFn != nil {
+		step = a.exactStepFn
+	}
 	a.mu.Unlock()
 	o, e := q()
 	a.mu.Lock()
 	if e != nil || o.ID != id || o.Total != 1 || o.Count != 1 || o.Actual == nil || seq != a.manualSerial || !a.auto || a.hold != nil || a.recovery || a.cal.Active || !a.alive || p.Remote && !a.manualPermission {
 		return
 	}
-	if a.commitHoldModeLocked(false, nil) != nil {
+	if *o.Actual < 0 || *o.Actual > 100 {
+		a.nightly.Status = "无法读取当前实际亮度"
+		return
+	}
+	before := *o.Actual
+	target := *p.Target
+	if target < 20 || !exactLevel092(target, o.Levels) {
+		a.nightly.Status = "每晚锁定档位不可达，未改变亮度"
+		return
+	}
+	h := &BrightnessHold{Target: before, DisplayID: id, Source: "current", Until: "sunrise", DeadlineSource: p.Mode, Created: now, Deadline: end, ReturnAuto: true, Remote: p.Remote, Nightly: true, NightlyPending: true, PendingTarget: target}
+	// Persist a timed, readback-only transaction before touching hardware.
+	// If the driver or save fails, the future-restore deadline remains intact.
+	if a.commitHoldModeLocked(false, h) != nil {
+		a.nightly.Status = "每晚锁定保存失败；保持自动"
 		return
 	}
 	seq = a.manualSerial
 	a.mu.Unlock()
-	if *o.Actual != *p.Target {
+	if before != target {
 		if step != nil {
-			o, e = step(id, *p.Target)
+			o, e = step(id, target)
 		} else {
-			e = set(id, *p.Target)
+			e = set(id, target)
 			if e == nil {
 				o, e = q()
 			}
 		}
 	}
+	valid := func(d DisplayState) bool {
+		return d.ID == id && d.Total == 1 && d.Count == 1 && d.Actual != nil && *d.Actual >= 0 && *d.Actual <= 100
+	}
+	writeOK := e == nil && valid(o) && *o.Actual == target
+	if !writeOK {
+		// A failed write may still have changed hardware. Read it once, never
+		// retry the write or blindly re-enable automatic brightness.
+		o, e = q()
+	}
 	a.mu.Lock()
-	if e != nil || o.ID != id || o.Total != 1 || o.Count != 1 || o.Actual == nil || seq != a.manualSerial || !a.alive || p.Remote && !a.manualPermission {
+	if seq != a.manualSerial || !a.alive || p.Remote && !a.manualPermission {
+		return
+	}
+	if e != nil || !valid(o) {
+		a.display.Actual = nil
+		a.lastQuery = time.Time{}
+		a.nightly.Status = "每晚锁定读回失败；等待确认"
 		return
 	}
 	a.display = o
 	a.lastQuery = a.clock()
 	a.applied = *o.Actual
 	a.lastApply = a.lastQuery
-	h := &BrightnessHold{Target: *o.Actual, DisplayID: id, Source: "current", Until: "sunrise", DeadlineSource: p.Mode, Created: now, Deadline: end, ReturnAuto: true, Remote: p.Remote, Nightly: true}
-	_ = a.commitHoldModeLocked(false, h)
+	if !writeOK && *o.Actual == before {
+		// Confirmed no change: skip this night's lock and keep prior automatic
+		// mode; existing freshness/permission gates still govern future writes.
+		if a.commitHoldModeLocked(true, nil) == nil {
+			a.nightly.Status = "每晚锁定未成功；已恢复自动"
+		} else {
+			a.nightly.Status = "每晚锁定保存失败；等待确认"
+		}
+		return
+	}
+	if !writeOK && *o.Actual != target {
+		// Could be an unrelated manual change. Keep it rather than overwriting.
+		a.nightly.Status = "亮度已改变；请手动恢复自动"
+		_ = a.commitHoldModeLocked(false, nil)
+		return
+	}
+	final := *h
+	final.Target = *o.Actual
+	final.NightlyPending = false
+	final.PendingTarget = 0
+	if a.commitHoldModeLocked(false, &final) != nil {
+		a.nightly.Status = "每晚锁定保存失败；等待确认"
+	} else {
+		a.nightly.Status = ""
+	}
 }

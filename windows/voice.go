@@ -20,7 +20,7 @@ func (a *App) voice(w http.ResponseWriter, r *http.Request, tok string) {
 	a.mu.Lock()
 	target, bind := a.target, a.binding
 	follow := a.followForeground
-	armed := a.alive && a.remote && a.token == tok
+	armed := a.alive && a.remote && a.token == tok && a.voiceActorOK91Locked(r)
 	var ticket *VoiceTicket
 	var focus uintptr
 	if !armed {
@@ -35,7 +35,7 @@ func (a *App) voice(w http.ResponseWriter, r *http.Request, tok string) {
 	}
 	if follow {
 		t := a.voiceTicket
-		if t == nil || t.ID != r.Header.Get("X-Voice-Target") || t.Token != tok || t.consumed || time.Now().After(t.Expiry) || t.Binding != bind {
+		if t == nil || t.Device91 != actorID91(r) || t.ID != r.Header.Get("X-Voice-Target") || t.Token != tok || t.consumed || time.Now().After(t.Expiry) || t.Binding != bind {
 			a.mu.Unlock()
 			fail(w, 409, "voice ticket missing, expired or consumed")
 			return
@@ -166,6 +166,10 @@ func (a *App) voice(w http.ResponseWriter, r *http.Request, tok string) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if !a.voiceActorOK91Locked(r) {
+		fail(w, 403, "voice permission changed")
+		return
+	}
 	reason := ""
 	if follow {
 		if ticket.changed.Load() || !a.ticketStillArmedLocked(ticket) || r.Context().Err() != nil || a.foregroundFn == nil || a.followInsertFn == nil {

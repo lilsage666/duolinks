@@ -16,6 +16,7 @@ import (
 
 var backgroundMode = "dynamic"
 var backgroundForceMotion bool
+var backgroundSilkMotion = true
 var wallpaperLocalBase64 string
 var wallRevision uint64
 var sentWallRevision uint64
@@ -24,8 +25,9 @@ func wallPath() string { return filepath.Join(lightDir, "app-wallpaper-v34.jpg")
 func initWallpaper() {
 	var mode string
 	_ = loadLocalJSON("app-background-force-motion-v35.json", &backgroundForceMotion)
-	if loadLocalJSON("app-background-v34.json", &mode) && validBackgroundMode(mode) {
-		backgroundMode = mode
+	_ = loadLocalJSON("app-background-silk-motion-v91.json", &backgroundSilkMotion)
+	if loadLocalJSON("app-background-v34.json", &mode) {
+		backgroundMode, backgroundSilkMotion = resolveBackground91(mode, backgroundSilkMotion)
 	}
 	if f, e := os.Open(wallPath()); e == nil {
 		b, re := io.ReadAll(io.LimitReader(f, wallpaperMaxOutput+1))
@@ -36,23 +38,32 @@ func initWallpaper() {
 		}
 	}
 	if backgroundMode == "wallpaper" && wallpaperLocalBase64 == "" {
-		backgroundMode = "static"
+		backgroundMode = silkMode(backgroundSilkMotion)
 	}
 }
 func setBackgroundMode(mode string) error {
 	if qaReadOnly {
 		return errors.New("只读测试模式")
 	}
-	if !validBackgroundMode(mode) {
+	if mode != "silk" && !validBackgroundMode(mode) {
 		return errors.New("无效背景模式")
 	}
+	mode, motion := resolveBackground91(mode, backgroundSilkMotion)
 	if mode == "wallpaper" && wallpaperLocalBase64 == "" {
 		return errors.New("未选择本机壁纸")
+	}
+	if mode == "wallpaper" {
+		// Remember the user's last silk-motion choice before entering wallpaper.
+		// While silk is selected, its existing mode file remains authoritative.
+		if e := writeLocalJSON("app-background-silk-motion-v91.json", motion); e != nil {
+			return e
+		}
 	}
 	if e := writeLocalJSON("app-background-v34.json", mode); e != nil {
 		return e
 	}
 	backgroundMode = mode
+	backgroundSilkMotion = motion
 	return nil
 }
 func chooseWallpaper() error {

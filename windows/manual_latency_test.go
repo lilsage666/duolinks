@@ -24,6 +24,7 @@ func TestV33ManualFastPathTimingAndReadback(t *testing.T) {
 	type measurement struct {
 		first, response        time.Duration
 		queries, writes, saves int
+		beforeWriteQueries     int
 	}
 	run := func(useStep bool) measurement {
 		a, s := manualFixture(t)
@@ -43,6 +44,7 @@ func TestV33ManualFastPathTimingAndReadback(t *testing.T) {
 			// Deterministic fake physical step includes the same identity check,
 			// actual first write and readback in both comparisons.
 			time.Sleep(15 * time.Millisecond)
+			m.beforeWriteQueries = m.queries
 			m.first = time.Since(start)
 			m.writes++
 			cur = n
@@ -74,7 +76,10 @@ func TestV33ManualFastPathTimingAndReadback(t *testing.T) {
 	}
 	slow, fast := run(false), run(true)
 	t.Logf("Simulated 45ms full survey / 15ms identity-before-write / 25ms readback: legacy first=%s response=%s queries=%d; fast first=%s response=%s queries=%d", slow.first, slow.response, slow.queries, fast.first, fast.response, fast.queries)
-	if slow.queries != 2 || fast.queries != 0 || fast.first+25*time.Millisecond >= slow.first || fast.response+55*time.Millisecond >= slow.response {
+	// Assert the deterministic work removed from the physical path, rather
+	// than comparing wall clocks that include HTTP/TLS/scheduler overhead.
+	// Timing is still logged as diagnostics, not a hardware latency guarantee.
+	if slow.queries != 2 || fast.queries != 0 || slow.beforeWriteQueries != 1 || fast.beforeWriteQueries != 0 {
 		t.Fatal(slow, fast)
 	}
 }

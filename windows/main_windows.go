@@ -152,7 +152,7 @@ func addrs() {
 		aa, _ := f.Addrs()
 		for _, a := range aa {
 			ip, _, e := net.ParseCIDR(a.String())
-			if e == nil && privateIP(ip) {
+			if e == nil && securePrivateIP91(ip) && !ip.IsLoopback() {
 				score := 0
 				n := strings.ToLower(f.Name)
 				if strings.Contains(n, "wi-fi") || strings.Contains(n, "wlan") || strings.Contains(n, "ethernet") || strings.Contains(n, "以太网") {
@@ -226,6 +226,7 @@ func start() {
 	if server != nil {
 		return
 	}
+	clearDisplayFault092()
 	idx, _, _ := send.Call(controls[2], 0x147, 0, 0)
 	if int(idx) < 0 || int(idx) >= len(ips) {
 		box("无可用局域网 IPv4 地址；需连接与手机相同的可信局域网后刷新。")
@@ -252,6 +253,7 @@ func start() {
 	server = &http.Server{Handler: app, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 120 * time.Second, WriteTimeout: 180 * time.Second, IdleTimeout: 20 * time.Second, MaxHeaderBytes: 8192}
 	listenAddr = addr
 	address := ips[idx].String()
+	rememberInterface91(address)
 	b, valid := loadProtectedGrants(app.token, address)
 	if valid {
 		normalized := normalizeGrantBits(b, app.stats.status(true).Enabled)
@@ -275,12 +277,27 @@ func start() {
 			return
 		}
 	}
+	var registry *devices91
+	if !qaReadOnly {
+		registry, e = loadRegistry91(valid)
+		if e != nil {
+			_ = ln.Close()
+			server = nil
+			listenAddr = ""
+			box(e.Error())
+			return
+		}
+	}
 	app.mu.Lock()
+	app.multi91 = registry
 	app.epoch++
 	app.alive = true
 	app.peer.reset()
 	app.stats.resetPhone()
 	app.openGrantScopeLocked(address, b)
+	if registry != nil && len(registry.Devices) > 0 {
+		app.refreshGrants91Locked()
+	}
 	app.haveLux = false
 	app.lowLight = false
 	app.lowSince = time.Time{}
@@ -289,6 +306,14 @@ func start() {
 	app.lastApply = time.Time{}
 	app.brightness = "等待照度"
 	app.mu.Unlock()
+	if !qaReadOnly {
+		if e = openTransport91(address); e != nil {
+			app.mu.Lock()
+			app.multi91.errorText = "安全连接不可用：" + e.Error()
+			app.mu.Unlock()
+		}
+	}
+	recordDiagEvent092("service_started", time.Now())
 	s := server
 	done := make(chan struct{})
 	wake = done
@@ -339,6 +364,8 @@ func stopExplicit() {
 	}
 }
 func stop() {
+	app.lockStop91()
+	defer app.gate91.Unlock()
 	app.dismissPresence(true)
 	app.mu.Lock()
 	app.epoch++
@@ -357,6 +384,7 @@ func stop() {
 	app.brightSince = time.Time{}
 	app.clearRampLocked()
 	app.mu.Unlock()
+	closeTransport91()
 	app.adjust.Lock()
 	if app.warmth != nil {
 		app.warmth.shutdown()
@@ -370,6 +398,7 @@ func stop() {
 	close(wake)
 	_ = server.Close()
 	server = nil
+	recordDiagEvent092("service_stopped", time.Now())
 	serveGeneration++
 	listenAddr = ""
 	tip = "局域网服务已停止；保持当前亮度。"
@@ -380,6 +409,9 @@ func stop() {
 	refresh()
 }
 func rotate() {
+	app.preempt91()
+	app.gate91.Lock()
+	defer app.gate91.Unlock()
 	nt, e := newToken()
 	if e != nil {
 		box("无法生成安全令牌")
@@ -404,7 +436,10 @@ func rotate() {
 	app.resetCatalogLocked()
 	app.mu.Unlock()
 	value(5, nt)
-	tip = "配对令牌已更新；手机须重新配对。"
+	app.mu.Lock()
+	app.refreshGrants91Locked()
+	app.mu.Unlock()
+	tip = "旧版配对令牌已更新；安全配对设备不受影响。"
 	refresh()
 }
 func trayPeerNotice() {
@@ -526,7 +561,7 @@ func refresh() {
 	if la != "" {
 		value(29, ""+la)
 	} else {
-		if speechReady() {
+		if app.statusVoiceReady() {
 			value(29, "本地语音 · 已就绪")
 		} else {
 			value(29, "本地语音 · 待安装")
@@ -536,6 +571,11 @@ func refresh() {
 	webState()
 }
 func command(id int) {
+	if id == 22 || id == 32 {
+		app.preempt91()
+		app.gate91.Lock()
+		defer app.gate91.Unlock()
+	}
 	switch id {
 	case 3:
 		addrs()
@@ -575,7 +615,7 @@ func command(id int) {
 			return
 		}
 		app.mu.Lock()
-		on := app.grants.Remote
+		on := app.selectedGrants91Locked().Remote
 		e := app.updateGrantLocked("remote", !on)
 		app.mu.Unlock()
 		if e != nil {
@@ -596,7 +636,7 @@ func command(id int) {
 		}
 	case 32:
 		app.mu.Lock()
-		e := app.updateGrantLocked("actions", !app.grants.Actions)
+		e := app.updateGrantLocked("actions", !app.selectedGrants91Locked().Actions)
 		app.mu.Unlock()
 		if e != nil {
 			tip = e.Error()
@@ -688,6 +728,17 @@ func wndproc(h uintptr, m uint32, w, l uintptr) uintptr {
 		}
 		return 0
 	case 0x113:
+		if startupFailure0921 != "" || (!uiReady && !startupDeadline0921.IsZero() && time.Now().After(startupDeadline0921)) {
+			startupDeadline0921 = time.Time{}
+			startupFailure0921 = ""
+			if chrome != nil {
+				_ = chrome.Hide()
+			}
+			u32.NewProc("KillTimer").Call(hwnd, 1)
+			box(nativeText("界面加载失败。请退出后重新启动 duolinks；若仍失败，请检查 WebView2 Runtime。设置和配对未清除。"))
+			dest.Call(hwnd)
+			return 0
+		}
 		refresh()
 		return 0
 	case 0x112:
@@ -827,7 +878,14 @@ func run() error {
 	if r == 0 {
 		return errors.New("无法注册界面")
 	}
-	hwnd, _, _ = create.Call(0, ptr(cl), ptr(u(nativeText("duolinks  |  局域网控制台"))), 0x02cf0000, 0x80000000, 0x80000000, scale(950), scale(740), 0, 0, inst, 0)
+	initialW, initialH := scale(1140), scale(796)
+	if width := int(work.R - work.L); width > 0 && initialW > uintptr(width) {
+		initialW = uintptr(width)
+	}
+	if height := int(work.B - work.T); height > 0 && initialH > uintptr(height) {
+		initialH = uintptr(height)
+	}
+	hwnd, _, _ = create.Call(0, ptr(cl), ptr(u(nativeText("duolinks  |  局域网控制台"))), 0x02cf0000, 0x80000000, 0x80000000, initialW, initialH, 0, 0, inst, 0)
 	if hwnd == 0 {
 		return errors.New("无法创建主窗口")
 	}
@@ -845,6 +903,7 @@ func run() error {
 		var corner int32 = 2
 		dw.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
 	}
+	defer app.startStatusMetadata091()()
 	addrs()
 	refresh()
 	if e := initializeWeb(); e != nil {

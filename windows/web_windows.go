@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/jchv/go-webview2/pkg/edge"
 	"os"
@@ -31,6 +32,8 @@ var lampJS string
 var chrome *edge.Chromium
 var uiSession, scriptNonce, lastState string
 var uiReady, tokenRevealed bool
+var startupDeadline0921 time.Time
+var startupFailure0921 string
 var qaRotated bool
 var workbenchResult uint64
 var lastPeerNotice uint64
@@ -53,6 +56,63 @@ var sfxTactile []byte
 
 //go:embed ui-sfx/key_clicky.wav
 var sfxClicky []byte
+
+//go:embed ui-sfx/key_large.wav
+var foley_key_large []byte
+
+//go:embed ui-sfx/key_round.wav
+var foley_key_round []byte
+
+//go:embed ui-sfx/key_square.wav
+var foley_key_square []byte
+
+//go:embed ui-sfx/key_tall.wav
+var foley_key_tall []byte
+
+//go:embed ui-sfx/key_wide.wav
+var foley_key_wide []byte
+
+//go:embed ui-sfx/b_key_round.wav
+var foley_b_key_round []byte
+
+//go:embed ui-sfx/b_key_square.wav
+var foley_b_key_square []byte
+
+//go:embed ui-sfx/b_key_tall.wav
+var foley_b_key_tall []byte
+
+//go:embed ui-sfx/b_key_wide.wav
+var foley_b_key_wide []byte
+
+//go:embed ui-sfx/b_key_large.wav
+var foley_b_key_large []byte
+
+//go:embed ui-sfx/lamp_curious.wav
+var foley_lamp_curious []byte
+
+//go:embed ui-sfx/lamp_land.wav
+var foley_lamp_land []byte
+
+//go:embed ui-sfx/lamp_nod.wav
+var foley_lamp_nod []byte
+
+//go:embed ui-sfx/lamp_release.wav
+var foley_lamp_release []byte
+
+//go:embed ui-sfx/lamp_shy.wav
+var foley_lamp_shy []byte
+
+//go:embed ui-sfx/lamp_spring.wav
+var foley_lamp_spring []byte
+
+//go:embed ui-sfx/rotary_tick.wav
+var foley_rotary_tick []byte
+
+//go:embed ui-sfx/switch_off.wav
+var foley_switch_off []byte
+
+//go:embed ui-sfx/switch_on.wav
+var foley_switch_on []byte
 
 //go:embed ui-sfx/dial_detent.wav
 var sfxDial []byte
@@ -87,6 +147,7 @@ func saveSoundPrefs(enabled bool, style string) error {
 	return nil
 }
 
+var entranceMotionOverride bool // explicit local exception for startup only
 var entranceEnabled = true
 var entrancePrefPath string
 var glassPrefPath string
@@ -101,6 +162,8 @@ var catalogUIQuery CatalogQuery
 var catalogUITip, lastCatalogState string
 
 type bridgeMsg struct {
+	Grants     *GrantBits      `json:"grants"`
+	GrantKey   string          `json:"grantKey"`
 	AppVoice   *AppVoiceConfig `json:"appVoice"`
 	StatsDate  string          `json:"statsDate"`
 	Catalog    *CatalogQuery   `json:"catalog"`
@@ -145,66 +208,69 @@ type calView struct {
 	Recovery   bool   `json:"recovery"`
 }
 type panelState struct {
-	Language              string            `json:"uiLanguage"`
-	SystemLanguage        string            `json:"systemLanguage"`
-	AppVoice              AppVoiceConfig    `json:"appVoice"`
-	Stats                 StatsStatus       `json:"stats"`
-	StatsDay              *StatsDay         `json:"statsDay,omitempty"`
-	StatsToday            string            `json:"statsToday"`
-	StatsEarliest         string            `json:"statsEarliest"`
-	StatsError            string            `json:"statsError,omitempty"`
-	AppCatalogEnabled     bool              `json:"appCatalogEnabled"`
-	HoldPreview           *HoldView         `json:"holdPreview"`
-	HoldResult            string            `json:"holdResult"`
-	HoldResultSerial      uint64            `json:"holdResultSerial"`
-	BackgroundForceMotion bool              `json:"backgroundForceMotion"`
-	BackgroundMode        string            `json:"backgroundMode"`
-	WallpaperAvailable    bool              `json:"wallpaperAvailable"`
-	Solar                 SolarStatus       `json:"solar"`
-	SolarSearch           SolarSearchStatus `json:"solarSearch"`
-	Startup               StartupStatus     `json:"startup"`
-	ConnectionSerial      uint64            `json:"connectionSerial"`
-	SoundStyle            string            `json:"soundStyle"`
-	SoundLevel            int               `json:"soundLevel"`
-	Warmth                WarmthStatus      `json:"warmth"`
-	VoiceRecording        bool              `json:"voiceRecording"`
-	Presence              PresenceStatus    `json:"presence"`
-	CustomThumb           string            `json:"customThumb"`
-	Sound                 bool              `json:"sound"`
-	SysEnabled            bool              `json:"sysEnabled"`
-	LaunchEnabled         bool              `json:"launchEnabled"`
-	Workbench             []Action          `json:"workbench"`
-	SystemTiles           []string          `json:"systemTiles"`
-	WorkbenchResult       uint64            `json:"workbenchResult"`
-	Entrance              bool              `json:"entrance"`
-	PowerSaver            bool              `json:"powerSaver"`
-	WindowVisible         bool              `json:"windowVisible"`
-	ActiveWindow          bool              `json:"activeWindow"`
-	LampEmotion           bool              `json:"lampEmotion"`
-	LampIdle              bool              `json:"lampIdle"`
-	Light                 LightStatus       `json:"light"`
-	Dark                  float64           `json:"dark"`
-	Bright                float64           `json:"bright"`
-	Room                  string            `json:"room"`
-	Cal                   calView           `json:"cal"`
-	Glass                 bool              `json:"glass"`
-	Online                bool              `json:"online"`
-	Remote                bool              `json:"remote"`
-	Auto                  bool              `json:"auto"`
-	Actions               bool              `json:"actions"`
-	VoiceReady            bool              `json:"voiceReady"`
-	VoiceState            string            `json:"voiceState"`
-	Address               string            `json:"address"`
-	Device                string            `json:"device"`
-	Target                string            `json:"target"`
-	Binding               string            `json:"binding"`
-	Lux                   string            `json:"lux"`
-	Brightness            string            `json:"brightness"`
-	Launch                string            `json:"launch"`
-	Tip                   string            `json:"tip"`
-	Token                 string            `json:"token"`
-	Nets                  []string          `json:"nets"`
-	NetIndex              int               `json:"netIndex"`
+	Diagnostics92         diagnosticState092 `json:"diagnostics92"`
+	DevicesV91            map[string]any     `json:"devicesV91,omitempty"`
+	Language              string             `json:"uiLanguage"`
+	SystemLanguage        string             `json:"systemLanguage"`
+	AppVoice              AppVoiceConfig     `json:"appVoice"`
+	Stats                 StatsStatus        `json:"stats"`
+	StatsDay              *StatsDay          `json:"statsDay,omitempty"`
+	StatsToday            string             `json:"statsToday"`
+	StatsEarliest         string             `json:"statsEarliest"`
+	StatsError            string             `json:"statsError,omitempty"`
+	AppCatalogEnabled     bool               `json:"appCatalogEnabled"`
+	HoldPreview           *HoldView          `json:"holdPreview"`
+	HoldResult            string             `json:"holdResult"`
+	HoldResultSerial      uint64             `json:"holdResultSerial"`
+	BackgroundForceMotion bool               `json:"backgroundForceMotion"`
+	BackgroundMode        string             `json:"backgroundMode"`
+	WallpaperAvailable    bool               `json:"wallpaperAvailable"`
+	Solar                 SolarStatus        `json:"solar"`
+	SolarSearch           SolarSearchStatus  `json:"solarSearch"`
+	Startup               StartupStatus      `json:"startup"`
+	ConnectionSerial      uint64             `json:"connectionSerial"`
+	SoundStyle            string             `json:"soundStyle"`
+	SoundLevel            int                `json:"soundLevel"`
+	Warmth                WarmthStatus       `json:"warmth"`
+	VoiceRecording        bool               `json:"voiceRecording"`
+	Presence              PresenceStatus     `json:"presence"`
+	CustomThumb           string             `json:"customThumb"`
+	Sound                 bool               `json:"sound"`
+	SysEnabled            bool               `json:"sysEnabled"`
+	LaunchEnabled         bool               `json:"launchEnabled"`
+	Workbench             []Action           `json:"workbench"`
+	SystemTiles           []string           `json:"systemTiles"`
+	WorkbenchResult       uint64             `json:"workbenchResult"`
+	EntranceOverride      bool               `json:"entranceOverride"`
+	Entrance              bool               `json:"entrance"`
+	PowerSaver            bool               `json:"powerSaver"`
+	WindowVisible         bool               `json:"windowVisible"`
+	ActiveWindow          bool               `json:"activeWindow"`
+	LampEmotion           bool               `json:"lampEmotion"`
+	LampIdle              bool               `json:"lampIdle"`
+	Light                 LightStatus        `json:"light"`
+	Dark                  float64            `json:"dark"`
+	Bright                float64            `json:"bright"`
+	Room                  string             `json:"room"`
+	Cal                   calView            `json:"cal"`
+	Glass                 bool               `json:"glass"`
+	Online                bool               `json:"online"`
+	Remote                bool               `json:"remote"`
+	Auto                  bool               `json:"auto"`
+	Actions               bool               `json:"actions"`
+	VoiceReady            bool               `json:"voiceReady"`
+	VoiceState            string             `json:"voiceState"`
+	Address               string             `json:"address"`
+	Device                string             `json:"device"`
+	Target                string             `json:"target"`
+	Binding               string             `json:"binding"`
+	Lux                   string             `json:"lux"`
+	Brightness            string             `json:"brightness"`
+	Launch                string             `json:"launch"`
+	Tip                   string             `json:"tip"`
+	Token                 string             `json:"token"`
+	Nets                  []string           `json:"nets"`
+	NetIndex              int                `json:"netIndex"`
 	Min, Max              int
 }
 
@@ -215,22 +281,25 @@ func webState() {
 	if chrome == nil || !uiReady {
 		return
 	}
-	app.mu.Lock()
 	v, _, _ := u32.NewProc("IsWindowVisible").Call(hwnd)
 	min, _, _ := u32.NewProc("IsIconic").Call(hwnd)
 	fg, _, _ := getFG.Call()
 	// Read only the documented system energy-saver flag. No power setting writes.
 	var power [12]byte
 	powerOK, _, _ := k32.NewProc("GetSystemPowerStatus").Call(uintptr(unsafe.Pointer(&power[0])))
-	s := panelState{Language: uiPreference, SystemLanguage: readSystemUILocale(), PowerSaver: powerOK != 0 && power[3] == 1, ActiveWindow: fg == hwnd, LampEmotion: lampEmotionEnabled, LampIdle: lampIdleEnabled, WindowVisible: v != 0 && min == 0, Glass: glassEnabled, Entrance: entranceEnabled, Online: app.alive, Remote: app.remote, Auto: app.auto, Actions: app.actionEnabled, VoiceReady: speechReady(), VoiceState: app.lastAudio, Address: listenAddr, Device: "未连接", Target: capName, Binding: textOf(controls[22]), Lux: "—", Brightness: app.brightness, Min: app.min, Max: app.max, Tip: tip, Launch: "未配置"}
+	voiceReady := app.statusVoiceReady()
+	targetPreview := app.statusForegroundName()
+	binding := textOf(controls[22])
+	app.mu.Lock()
+	s := panelState{Language: uiPreference, SystemLanguage: readSystemUILocale(), PowerSaver: powerOK != 0 && power[3] == 1, ActiveWindow: fg == hwnd, LampEmotion: lampEmotionEnabled, LampIdle: lampIdleEnabled, WindowVisible: v != 0 && min == 0, Glass: glassEnabled, Entrance: entranceEnabled, EntranceOverride: entranceMotionOverride, Online: app.alive, Remote: app.remote, Auto: app.auto, Actions: app.actionEnabled, VoiceReady: voiceReady, VoiceState: app.lastAudio, Address: listenAddr, Device: "未连接", Target: capName, Binding: binding, Lux: "—", Brightness: app.brightness, Min: app.min, Max: app.max, Tip: tip, Launch: "未配置"}
 	if app.followForeground {
 		s.Target = "等待前台目标应用"
-		if app.remote && app.foregroundNameFn != nil {
-			if name := cleanAppName(app.foregroundNameFn()); name != "" {
-				s.Target = name
-			}
+		if app.remote && targetPreview != "" {
+			s.Target = targetPreview
 		}
 	}
+	s.DevicesV91 = app.topology91Locked()
+	s.Diagnostics92 = snapshotDiagnostics092(app.canDiscardLegacyCalRecovery092Locked())
 	s.Light = app.lightStatusLocked(time.Now())
 	s.HoldPreview = holdPreview
 	s.HoldResult = holdResult
@@ -368,10 +437,69 @@ func bridge(message string) {
 		return
 	}
 	switch m.Action {
+	case "toggleSys", "toggleLaunch", "toggleAppCatalog", "toggleManualPermission", "statsRemote", "statsToggle":
+		app.preempt91()
+		app.gate91.Lock()
+		defer app.gate91.Unlock()
+	}
+	switch m.Action {
 	case "manualBrightness", "resumeBrightness", "brightnessProfile", "toggleAuto", "calStart", "bind":
 		app.dismissPresence(true)
 	}
 	switch m.Action {
+	case "diagnostics92":
+		startNativeDiagnostics092()
+	case "diagnosticsReport92":
+		makeDiagnosticsReport092()
+	case "diagnosticsCopy92":
+		copyDiagnosticReport092()
+	case "diagnosticsSave92":
+		saveDiagnosticReport092()
+	case "diagnosticsClearLegacyRecovery92":
+		// This token-bound local bridge action is sent only after the
+		// dedicated, explicit recovery-confirm dialog. Never a LAN endpoint.
+		err := discardLegacyCalibrationRecovery092()
+		diagnosticUI092.Lock()
+		diagnosticUI092.Revision++
+		if err != nil {
+			diagnosticUI092.Error = "旧恢复点未清除，保护状态保留"
+		} else {
+			diagnosticUI092.Error = ""
+			recordDiagEvent092("legacy_recovery_discarded", time.Now())
+		}
+		diagnosticUI092.Unlock()
+	case "deviceSelect91", "deviceForget91", "deviceGrant91", "devicePair91":
+		if qaReadOnly {
+			return
+		}
+		var err error
+		switch m.Action {
+		case "deviceSelect91":
+			err = app.select91(m.ID)
+		case "deviceForget91":
+			err = app.forget91(m.ID)
+		case "deviceGrant91":
+			if m.GrantKey != "" && m.Enabled != nil && m.Grants == nil {
+				err = app.patchGrant91(m.ID, m.GrantKey, *m.Enabled)
+			} else if m.GrantKey == "" && m.Grants != nil && m.Enabled == nil {
+				err = app.grant91(m.ID, *m.Grants)
+			} else {
+				err = errors.New("无效授权操作")
+			}
+		case "devicePair91":
+			err = app.beginPair91(m.ID)
+		}
+		if err != nil {
+			tip = err.Error()
+		}
+		app.mu.Lock()
+		if app.multi91 != nil {
+			app.multi91.errorText = ""
+			if err != nil {
+				app.multi91.errorText = err.Error()
+			}
+		}
+		app.mu.Unlock()
 	case "setUILanguage":
 		if !validUILanguage(m.ID) {
 			return
@@ -391,36 +519,8 @@ func bridge(message string) {
 		statsUIOpen = false
 	case "statsToggle":
 		if m.Enabled != nil && !qaReadOnly {
-			// A fresh enable after disabled statistics must not revive stale sharing,
-			// even if the LAN was stopped and the old grant file had failed deletion.
-			if *m.Enabled && !app.stats.status(false).Enabled {
-				app.mu.Lock()
-				if !app.alive {
-					if e := revokeOfflineStatsGrant(app.token); e != nil {
-						tip = "原统计共享授权无法安全清除；统计未启用"
-						app.mu.Unlock()
-						break
-					}
-				}
-				app.mu.Unlock()
-			}
-			if e := app.stats.setEnabled(*m.Enabled, time.Now()); e != nil {
+			if e := toggleStats91(*m.Enabled, time.Now()); e != nil {
 				tip = e.Error()
-			} else if !*m.Enabled {
-				app.mu.Lock()
-				if app.alive {
-					if app.grants.Stats {
-						if e = app.updateGrantLocked("stats", false); e != nil {
-							tip = e.Error()
-						}
-					}
-				} else {
-					app.grants.Stats = false
-					if e = revokeOfflineStatsGrant(app.token); e != nil {
-						tip = "统计已关闭；原授权配置无法清除，请检查配置目录权限"
-					}
-				}
-				app.mu.Unlock()
 			}
 		}
 	case "statsRemote":
@@ -572,19 +672,19 @@ func bridge(message string) {
 		}
 	case "toggleSys":
 		app.mu.Lock()
-		if e := app.updateGrantLocked("system", !app.grants.System); e != nil {
+		if e := app.updateGrantLocked("system", !app.selectedGrants91Locked().System); e != nil {
 			tip = e.Error()
 		}
 		app.mu.Unlock()
 	case "toggleLaunch":
 		app.mu.Lock()
-		if e := app.updateGrantLocked("launch", !app.grants.Launch); e != nil {
+		if e := app.updateGrantLocked("launch", !app.selectedGrants91Locked().Launch); e != nil {
 			tip = e.Error()
 		}
 		app.mu.Unlock()
 	case "toggleAppCatalog":
 		app.mu.Lock()
-		if e := app.updateGrantLocked("catalog", !app.grants.Catalog); e != nil {
+		if e := app.updateGrantLocked("catalog", !app.selectedGrants91Locked().Catalog); e != nil {
 			tip = e.Error()
 		}
 		app.mu.Unlock()
@@ -724,11 +824,20 @@ func bridge(message string) {
 	case "toggleManualPermission":
 		app.adjust.Lock()
 		app.mu.Lock()
-		if e := app.updateGrantLocked("brightness", !app.grants.Brightness); e != nil {
+		if e := app.updateGrantLocked("brightness", !app.selectedGrants91Locked().Brightness); e != nil {
 			tip = e.Error()
 		}
 		app.mu.Unlock()
 		app.adjust.Unlock()
+	case "toggleEntranceOverride":
+		if entranceEnabled {
+			next := !entranceMotionOverride
+			if e := writeLocalJSON("entrance-motion-override.json", next); e == nil {
+				entranceMotionOverride = next
+			} else {
+				tip = "开场动画设置无法保存"
+			}
+		}
 	case "toggleEntrance":
 		next := !entranceEnabled
 		if e := writeLocalJSON("entrance-v7.json", next); e != nil {
@@ -807,6 +916,7 @@ func bridge(message string) {
 
 	case "ready":
 		uiReady = true
+		startupDeadline0921 = time.Time{}
 	case "toggleStartup":
 		before := readStartupStatus(true)
 		if e := setLocalStartup(!before.Enabled); e != nil {
@@ -932,6 +1042,9 @@ func initializeWeb() error {
 		_ = json.Unmarshal(b, &soundEnabled)
 	}
 
+	if b, e := os.ReadFile(filepath.Join(d, "DeskLink", "entrance-motion-override.json")); e == nil {
+		_ = json.Unmarshal(b, &entranceMotionOverride)
+	}
 	entrancePrefPath = filepath.Join(d, "DeskLink", "entrance-v7.json")
 	if b, e := os.ReadFile(entrancePrefPath); e == nil {
 		_ = json.Unmarshal(b, &entranceEnabled)
@@ -959,6 +1072,14 @@ func initializeWeb() error {
 		_ = s.PutAreDefaultScriptDialogsEnabled(false)
 		_ = s.PutIsZoomControlEnabled(false)
 	}
+	html := renderEmbeddedDocument0921()
+	if e := navigateEmbeddedDocument0921(chrome, html, func(reason string) { startupFailure0921 = reason }); e != nil {
+		return e
+	}
+	startupDeadline0921 = time.Now().Add(30 * time.Second)
+	return nil
+}
+func renderEmbeddedDocument0921() string {
 	html := strings.ReplaceAll(strings.ReplaceAll(uiHTML, "__UI_TOKEN__", uiSession), "__SCRIPT_NONCE__", scriptNonce)
 	html = strings.ReplaceAll(html, "__LOCALE_UI__", localeUIJS)
 	html = strings.ReplaceAll(html, "__EN_CATALOG__", englishJSON)
@@ -974,39 +1095,28 @@ func initializeWeb() error {
 	html = strings.ReplaceAll(html, "__SFX_TACTILE__", base64.StdEncoding.EncodeToString(sfxTactile))
 	html = strings.ReplaceAll(html, "__SFX_CLICKY__", base64.StdEncoding.EncodeToString(sfxClicky))
 	html = strings.ReplaceAll(html, "__SFX_DIAL__", base64.StdEncoding.EncodeToString(sfxDial))
+	html = strings.ReplaceAll(html, "__FOLEY_KEY_LARGE__", base64.StdEncoding.EncodeToString(foley_key_large))
+	html = strings.ReplaceAll(html, "__FOLEY_KEY_ROUND__", base64.StdEncoding.EncodeToString(foley_key_round))
+	html = strings.ReplaceAll(html, "__FOLEY_KEY_SQUARE__", base64.StdEncoding.EncodeToString(foley_key_square))
+	html = strings.ReplaceAll(html, "__FOLEY_KEY_TALL__", base64.StdEncoding.EncodeToString(foley_key_tall))
+	html = strings.ReplaceAll(html, "__FOLEY_KEY_WIDE__", base64.StdEncoding.EncodeToString(foley_key_wide))
+	html = strings.ReplaceAll(html, "__FOLEY_B_KEY_ROUND__", base64.StdEncoding.EncodeToString(foley_b_key_round))
+	html = strings.ReplaceAll(html, "__FOLEY_B_KEY_SQUARE__", base64.StdEncoding.EncodeToString(foley_b_key_square))
+	html = strings.ReplaceAll(html, "__FOLEY_B_KEY_TALL__", base64.StdEncoding.EncodeToString(foley_b_key_tall))
+	html = strings.ReplaceAll(html, "__FOLEY_B_KEY_WIDE__", base64.StdEncoding.EncodeToString(foley_b_key_wide))
+	html = strings.ReplaceAll(html, "__FOLEY_B_KEY_LARGE__", base64.StdEncoding.EncodeToString(foley_b_key_large))
+	html = strings.ReplaceAll(html, "__FOLEY_LAMP_CURIOUS__", base64.StdEncoding.EncodeToString(foley_lamp_curious))
+	html = strings.ReplaceAll(html, "__FOLEY_LAMP_LAND__", base64.StdEncoding.EncodeToString(foley_lamp_land))
+	html = strings.ReplaceAll(html, "__FOLEY_LAMP_NOD__", base64.StdEncoding.EncodeToString(foley_lamp_nod))
+	html = strings.ReplaceAll(html, "__FOLEY_LAMP_RELEASE__", base64.StdEncoding.EncodeToString(foley_lamp_release))
+	html = strings.ReplaceAll(html, "__FOLEY_LAMP_SHY__", base64.StdEncoding.EncodeToString(foley_lamp_shy))
+	html = strings.ReplaceAll(html, "__FOLEY_LAMP_SPRING__", base64.StdEncoding.EncodeToString(foley_lamp_spring))
+	html = strings.ReplaceAll(html, "__FOLEY_ROTARY_TICK__", base64.StdEncoding.EncodeToString(foley_rotary_tick))
+	html = strings.ReplaceAll(html, "__FOLEY_SWITCH_OFF__", base64.StdEncoding.EncodeToString(foley_switch_off))
+	html = strings.ReplaceAll(html, "__FOLEY_SWITCH_ON__", base64.StdEncoding.EncodeToString(foley_switch_on))
+	html = strings.ReplaceAll(html, "__ENTRANCE_OVERRIDE__", strconv.FormatBool(entranceMotionOverride))
 	html = strings.ReplaceAll(html, "__ENTRANCE_ENABLED__", strconv.FormatBool(entranceEnabled))
-	localDocument := "data:text/html;base64," + base64.StdEncoding.EncodeToString([]byte(html))
-	if e = chrome.LockdownLocalDocument(localDocument); e != nil {
-		return e
-	}
-	// The HTML is rendered directly from memory. No synthetic network response is
-	// needed to start the application. CSP prevents resource requests; the
-	// resource handler adds defense in depth and deliberately serves no files.
-	chrome.WebResourceRequestedCallback = func(req *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
-		url, _ := req.GetUri()
-		if url == "about:blank" || url == localDocument {
-			return
-		}
-		response, e := chrome.Environment().CreateWebResourceResponse(nil, 403, "Forbidden", "Content-Type: text/plain\r\nCache-Control: no-store")
-		if e == nil && response != nil {
-			_ = args.PutResponse(response)
-		} else {
-			uiReady = false
-			chrome.Hide()
-			dest.Call(hwnd)
-		}
-	}
-	chrome.AddWebResourceRequestedFilter("*", edge.COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
-	chrome.NavigationCompletedCallback = func(_ *edge.ICoreWebView2, _ *edge.ICoreWebView2NavigationCompletedEventArgs) {
-		lastState = ""
-		webState()
-	}
-	for _, h := range controls {
-		show.Call(h, 0)
-	}
-	chrome.Resize()
-	chrome.Navigate(localDocument)
-	return nil
+	return html
 }
 func webResize() {
 	if chrome != nil {
