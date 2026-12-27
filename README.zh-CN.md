@@ -1,103 +1,90 @@
-<p align="center">
-  <img src="docs/media/duolinks-icon.png" width="96" height="96" alt="duolinks" />
-</p>
+<p align="center"><img src="docs/media/duolinks-icon.png" width="96" alt="duolinks" /></p>
 
-# duolinks · v0.90.1
+# duolinks
 
-[English](README.md)
+[English](README.md) · v0.90.1
 
-**让手机成为电脑的光照传感器与桌面控制面板。**
+duolinks 利用手机的环境光传感器，通过局域网自动调节 Windows 显示器亮度。手机还可以作为自定义快捷控制面板。日常使用不需要 ADB 或 USB 数据线。
 
-duolinks 是面向 Windows 和 Android 的局域网协同工具。手机通过 Wi‑Fi 发送环境光读数，电脑按设定调整显示器；手机工作台还可作为可定制的快捷控制面板。不依赖 ADB，不要求日常连接 USB。
+## 界面截图
 
-## 实际界面
-
-![Windows 光照页：3D 台灯、环境光读数与显示器亮度调节](docs/media/windows-lighting.png)
-
-*电脑端「光照」页同时显示环境光和显示器实际亮度。使用实际页面在隔离 Chromium 中渲染截取，所示读数为演示数据。*
+![Windows 光照页](docs/media/windows-lighting-zh.png)
 
 <p align="center">
-  <img src="docs/media/windows-workbench.png" width="49%" alt="Windows 工作台" />
-  <img src="docs/media/windows-statistics.png" width="49%" alt="Windows 每日统计" />
+  <img src="docs/media/windows-workbench-zh.png" width="49%" alt="Windows 工作台" />
+  <img src="docs/media/windows-statistics-zh.png" width="49%" alt="Windows 统计" />
 </p>
-
-*电脑端工作台和统计页，来自相同的隔离演示环境。*
 
 <p align="center">
-  <img src="docs/media/android-workbench.png" width="225" alt="Android 工作台与快捷操作按键" />
-  &nbsp;
-  <img src="docs/media/android-statistics-zh.png" width="225" alt="Android 统计页的光照与使用时长图表" />
-  &nbsp;
-  <img src="docs/media/android-ambient.png" width="225" alt="Android 息屏工作台" />
+  <img src="docs/media/android-workbench-zh.png" width="225" alt="Android 工作台" />
+  <img src="docs/media/android-statistics-zh.png" width="225" alt="Android 统计" />
+  <img src="docs/media/android-ambient-zh.png" width="225" alt="Android 息屏显示" />
 </p>
 
-*从左到右：英文工作台、中文每日统计、英文息屏工作台。实际 Android 原生界面在 API 35 模拟环境中运行截取，使用示例数据，非实体手机拍摄。*
+截图来自实际软件界面，使用演示数据：Windows 在隔离 Chromium 中渲染，Android 在 API 35 模拟环境中运行原生界面（非实体手机，息屏预览使用备用图像）。
 
-### 台灯彩蛋
+## 小台灯
 
-![台灯探出灯头，贴近镜头张望，再缩回并小跳归位](docs/media/lamp-peek.gif)
+### 入场动画
 
-*来自实际 3D 台灯的开场动画。为便于观看，演示中直接触发了概率为 1% 的彩蛋。*
+![普通台灯入场](docs/media/lamp-launch.gif)
 
-## 手机与电脑如何协作
+### 互动动画
 
-```mermaid
-flowchart TD
-  A["Android 环境光传感器"] --> B["经可信局域网发送照度"]
-  B --> C["Windows 校验配对令牌"]
-  C --> D{"当前亮度模式"}
-  D -->|"自动"| E["根据有效照度与校准配置计算亮度"]
-  E --> F["调整受支持显示器的亮度"]
-  D -->|"手动或锁定"| G["保留选定亮度"]
-  F --> H["将实际亮度回传手机"]
-  G --> H
-  I["手机工作台快捷操作"] --> J["Windows 检查操作及对应授权"]
-  J -->|"已允许"| K["在电脑上执行"]
-```
+![点击、双击和长按互动](docs/media/lamp-interactions.gif)
 
-配对只标识手机，能否执行各项远程操作仍由 Windows 端控制。局域网传输使用 HTTP，未使用 TLS 加密。
-
-## 界面语言
-
-两端默认各自跟随本机系统显示语言：中文系统使用简体中文，未支持的系统语言使用英文。可在设置里切换为 English 或简体中文，也可重新选择跟随系统。界面语言不会改变语音转写语言。
+此外，启动时有 1% 的概率触发隐藏彩蛋。
 
 ## 功能
 
-- **光照**：实时环境光、自动/手动亮度、亮度校准、上下限及偏移、定时锁定与夜间规则。支持系统开放的光照传感器；双光感模式使用有效读数中的较高值。
-- **暖光**：手动、日出日落与环境光自动模式；实际输出取决于显示器、驱动及 SDR/HDR 状态。
-- **工作台**：快捷键、前台软件控制、截图、音量、应用启动及可拖动自定义网格；手机语音可经电脑本地转写输入，亦可按授权触发前台软件的原生语音入口。
-- **桌面与统计**：动态台灯、随环境光调整的常亮模式、每日光照、电脑使用时间及选配的「摸鱼时间」估计。空白记录与零值分开处理。
-- **隐私控制**：长期配对、分项授权；不默认开启全部权限。统计与离席检测均可选择是否启用。
+- **光照：** 自动或手动调光，支持校准、定时锁定和夜间规则。双光感模式使用较高的有效读数。
+- **暖光：** 支持手动、日夜和环境光自动调节。暖光比例是应用设置值，并非实际测量的色温。
+- **工作台：** 自定义前台软件快捷键、应用启动、截图及音量控制。可选的电脑本地语音转写能直接输入文字，但不会自动提交。
+- **息屏显示：** 保留可互动的 3D 台灯和快捷按键。降低亮度与像素偏移有助于减少烧屏风险，但不能保证完全防止烧屏。
+- **统计：** 可选记录每日光照、电脑使用时长和估算的摸鱼时间。未记录的时段不按零值处理。
+- **语言：** 支持简体中文与英文，默认跟随各端系统语言，也可手动设置。此设置不影响语音转写语言。
+
+### 离席模式
+
+手机和电脑配对后，可独立启用此功能。当手机保持解锁、duolinks 在后台运行且电脑连续空闲一分钟时，电脑显示半透明背景，并可适当降低亮度。移动鼠标、使用键盘或手机退出上述状态即可恢复。功能仅依赖状态心跳，不监控手机具体使用了哪个应用，也不需要拿起手机的动作触发。
 
 ## 快速开始
 
-1. 从源码构建并启动 Windows 程序。电脑与手机连接同一可信局域网。
-2. 在电脑端开启局域网服务，选择可供手机访问的局域网地址。默认端口为 **8765**。
-3. 构建并安装 Android 应用，在连接页面填写电脑端显示的地址及配对令牌。请不要转发令牌。
-4. 仅为所需功能开启电脑端授权：例如亮度、工作台、统计查看。随后按需校准亮度或添加快捷操作。
+1. 手机和电脑接入同一可信的私人局域网，在电脑端启动局域网服务。
+2. 在手机端输入电脑地址与配对令牌（默认端口 **8765**）。
+3. 在电脑端启用所需权限，然后校准亮度或添加工作台快捷操作。
 
-手机热点可能因系统、防火墙或 AP 隔离而不可达；首次连接不成功时，先核对地址及 Windows 专用网络防火墙。不要将端口转发到互联网。
+仅配对不会自动授权各项远程控制权限。
 
-## 源码布局
+## 工作流程
 
-| 路径 | 内容 |
-| --- | --- |
-| `windows/` | Windows 客户端、局域网服务、显示器控制及单元测试 |
-| `android/` | Android 客户端、传感器、连接及界面 |
-| `docs/` | 构建、协议与测试说明 |
-| `SECURITY.zh-CN.md` | 信任模型与安全注意事项 |
-| `CHANGELOG.md` | v0.90.1 版本摘要 |
+```mermaid
+flowchart TD
+  A["Android 环境光传感器"] --> B["通过已认证的局域网 HTTP 发送照度"]
+  B --> C{"Windows 亮度模式"}
+  C -->|"自动"| D["根据有效照度与校准配置计算亮度"]
+  C -->|"手动或锁定"| E["保留选定亮度"]
+  D --> F["调整受支持的显示器"]
+  F --> G["回传实际亮度"]
+  E --> G
+  H["手机工作台"] --> I["检查操作和对应权限"]
+  I -->|"已允许"| J["在电脑上执行"]
+```
 
-详细构建步骤见 [构建说明](docs/BUILD.zh-CN.md)，接口说明见 [局域网协议](docs/PROTOCOL.zh-CN.md)。
+## 构建
 
-## 兼容性与注意事项
+- Windows：64 位 Windows、Go 和 Microsoft Edge WebView2 Runtime，在 `windows/` 下运行 `build-windows.cmd`。
+- Android：Android 8.0（API 26）及以上，安装所需 Android SDK 和 Java 工具后，在 `android/` 下运行 `gradle :app:assembleDebug`。
 
-- Windows 版面向 64 位 Windows；需 Microsoft Edge WebView2 Runtime。笔记本内屏与支持 DDC/CI 的外屏受硬件及驱动限制，不能保证所有设备可调。
-- Android 厂商不一定向第三方开放后置环境光传感器。屏幕关闭、后台限制与热点网络行为因设备而异。
-- 常亮模式降低亮度并使用像素位置偏移，但不保证完全防止 OLED 烧屏。
-- 暖光比例是应用的显示调节值，并非医疗建议、屏幕色温测量或认证。真实显示器、电话、热点、长期后台运行及传感器效果仍需设备验证。
-- 局域网 HTTP **不加密**。仅在信任的私人网络使用，详见 [SECURITY.zh-CN.md](SECURITY.zh-CN.md)。
+具体依赖与步骤见[构建说明](docs/BUILD.zh-CN.md)、[Windows 源码](windows/)和 [Android 源码](android/README.md)。仓库不含签名私钥。Android 覆盖安装需使用相同签名，Windows 程序尚无公开信任的 Authenticode 签名。
 
-## 第三方与许可
+## 注意事项
 
-本仓库保留随源码分发的第三方版权和许可证文本。项目自身的授权条款由版权所有人决定；目前未附项目级开源许可证，不应视为已授予公开复制、修改或再分发权。发布前请由版权所有人选择并补充适用条款。
+- 显示器亮度、暖光、手机传感器、热点连接和后台运行受硬件、驱动及厂商系统策略影响；部分外屏需开启 DDC/CI。实体设备兼容性仍需验证。
+- 局域网使用 **HTTP，未加密**。请妥善保管配对令牌，勿将服务端口转发至互联网。详见[安全说明](SECURITY.zh-CN.md)。
+
+[局域网协议](docs/PROTOCOL.zh-CN.md) · [更新日志](CHANGELOG.md) · [源码校验清单](SOURCE-SHA256.txt)
+
+## 许可
+
+各组件保留适用的第三方许可证。duolinks 原创代码目前未选择项目级开源许可证。
