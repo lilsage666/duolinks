@@ -388,7 +388,7 @@ func startNativeDiagnostics092() {
 		if version == "Unknown" || build == "Unknown" {
 			st = "unknown"
 		}
-		rows = append(rows, makeDiagRow092("system", "windows", "Windows 版本", st, version, "Build "+build), makeDiagRow092("system", "version", "软件版本", "supported", "duolinks v0.91.0", "Windows amd64"))
+		rows = append(rows, makeDiagRow092("system", "windows", "Windows 版本", st, version, "Build "+build), makeDiagRow092("system", "version", "软件版本", "supported", "duolinks v0.91.2", "Windows amd64"))
 		if len(inv.GPU) == 0 {
 			rows = append(rows, makeDiagRow092("system", "driver", "图形驱动", "unknown", "Unavailable", "Driver information not returned."))
 		} else {

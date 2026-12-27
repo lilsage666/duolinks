@@ -19,4 +19,18 @@
     <item name="android:windowBackground">#191A1E</item>
     <item name="android:forceDarkAllowed">false</item>
   </style>
+  <style name="DuolinksGlassDialogLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+    <item name="android:colorAccent">#55585C</item>
+    <item name="android:colorControlActivated">#55585C</item>
+    <item name="android:colorControlNormal">#77797C</item>
+    <item name="android:colorControlHighlight">#26757575</item>
+    <item name="android:forceDarkAllowed">false</item>
+  </style>
+  <style name="DuolinksGlassDialogDark" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:colorAccent">#A2C9AC</item>
+    <item name="android:colorControlActivated">#A2C9AC</item>
+    <item name="android:colorControlNormal">#B8B9C0</item>
+    <item name="android:colorControlHighlight">#26757575</item>
+    <item name="android:forceDarkAllowed">false</item>
+  </style>
 </resources>

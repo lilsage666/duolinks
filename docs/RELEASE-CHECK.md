@@ -1,4 +1,10 @@
-# v0.91.0 release checks
+# v0.91.2 release checks
+
+- Windows v0.91.2: full Go regression/race and clean offline build checks; three isolated native tests, including 30 WebView2 assertions, selector material persistence and read-only WMI. Default app glass, switching to system-following mode, and reset passed on a Windows machine with reduced transparency enabled. No OS setting or actual hardware write was performed.
+- Android v0.91.2 (code 80): SDK 35 build, 15/15 native UI tests, 42 protocol groups and independent source review. Tests covered light/dark glass, contrast, multiple text sizes, native popup selectors, pairing, diagnostics and existing controls. System-picker behavior is unchanged. Physical Android handset rendering is not verified here.
+- The v0.91.1 Android selector fix passed 12/12 native checks and 42 protocol groups before integration into v0.91.2.
+
+## v0.91.0 baseline checks
 
 This release consolidates the previously tested development builds into the maintained release version. Exact device behavior depends on operating-system and hardware support.
 

@@ -2,7 +2,9 @@
 
 # duolinks
 
-[简体中文](README.zh-CN.md) · v0.91.0
+[简体中文](README.zh-CN.md) · v0.91.2
+
+**v0.91.2:** Refined selectors and dialogs on both platforms. Windows defaults to the app's own glass material, with an option to follow the system; high-contrast accessibility takes precedence. Android uses cross-window blur where supported (API 31+) and a readable fallback when unavailable or disabled. System file pickers and permission prompts retain their original system appearance.
 
 **An Android light sensor and a shortcut pad for your Windows desk.**
 

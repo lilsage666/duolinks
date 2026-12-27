@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.91.2
+
+- Unified app-owned dropdowns, selection menus and dialogs with a translucent glass style, including brightness lock, warmth, settings, connection and workbench controls.
+- Windows defaults to the app's own glass material, with a persisted option to follow the system. High-contrast accessibility remains authoritative. Native select semantics, keyboard navigation and Escape behavior are retained.
+- Android uses cross-window blur on API 31+ when supported and enabled; readable fallback surfaces cover older or unsupported devices and system blur restrictions. System file pickers and permission prompts are unchanged.
+- **中文：** 双端统一选择器及弹窗玻璃质感；Windows 可选择始终玻璃或跟随系统，高对比度优先；Android 在支持时使用系统窗口模糊，否则使用可读回退。保留系统文件选择和权限弹窗原样。
+
+## v0.91.1
+
+- Android: fixed positioning, sizing and readability of the settings selector and related native menus, including language, theme, brightness lock and workbench controls.
+- **中文：** 修复 Android 原生选项菜单的位置与尺寸问题，改善文字可读性和点按体验。
+
 ## v0.91.0
 
 This public release consolidates Windows development build **0.92.5** and Android development build **0.92.4** with the final release UI refinements. The public version number is unified; prior version history and user settings are retained.

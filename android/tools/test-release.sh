@@ -21,8 +21,8 @@ fi
 mkdir -p "$q/native/com/android/tools"
 printf '%s\n' "android_merged_manifest=$OUTPUT_DIR/AndroidManifest.xml" "android_merged_resources=$PWD/app/src/main/res" "android_merged_assets=$PWD/app/src/main/assets" "android_resource_apk=$OUTPUT_DIR/resources.apk" "android_custom_package=app.lanpocket.remote.v3" > "$q/native/com/android/tools/test_config.properties"
 cp="$ROBOLECTRIC_CP:$OUTPUT_DIR/classes:$PWD/vendor/zxing/core-3.5.3.jar"
-tests=(V0924LampSmallNative V48NativeActivity V0924StatusNative V0915QueuedNative V0914BackgroundNative V43NativeLamp V47NativeRelease V0915AodLargeNative V0915ScanNative V0915ScanConfirmNative V092CompatibilityNative V0923ScanAspectNative V0910NetworkPoolNative V0910ModeNative)
+tests=(V0924LampSmallNative V48NativeActivity V0924StatusNative V0915QueuedNative V0914BackgroundNative V43NativeLamp V47NativeRelease V0915AodLargeNative V0915ScanNative V0915ScanConfirmNative V092CompatibilityNative V0923ScanAspectNative V0910NetworkPoolNative V0910ModeNative V0911ModeLayoutNative V0912GlassNative)
 files=(); names=()
 for t in "${tests[@]}"; do files+=("tests/$t.java"); names+=("app.lanpocket.remote.$t"); done
-javac -encoding UTF-8 -cp "$cp" -d "$q/native" "${files[@]}" tests/V46NativeWarmth.java
+javac -encoding UTF-8 -cp "$cp" -d "$q/native" "${files[@]}" tests/V46NativeWarmth.java tests/V45NativeHold.java
 java -Dduo.fixture.dir="$PWD/tests/fixtures" -Dduo.preview.dir="$q" -Drobolectric.offline=true -Drobolectric.dependency.dir="$ROBOLECTRIC_DEP_DIR" -cp "$q/native:$cp" org.junit.runner.JUnitCore "${names[@]}"

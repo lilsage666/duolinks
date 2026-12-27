@@ -2,7 +2,7 @@
 
 [English](BUILD.md)
 
-发布版本 v0.91.0。构建源码不需要维护者的私有签名凭证。
+发布版本 v0.91.2（Android versionCode 80）。构建源码不需要维护者的私有签名凭证。
 
 ## Windows
 

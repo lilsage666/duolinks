@@ -2,7 +2,7 @@
 
 [简体中文](BUILD.zh-CN.md)
 
-Release: v0.91.0. No maintainer signing credentials are required to build from source.
+Release: v0.91.2 (Android versionCode 80). No maintainer signing credentials are required to build from source.
 
 ## Windows
 

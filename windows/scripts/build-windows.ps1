@@ -6,7 +6,7 @@ foreach($arch in $checks.Keys){$file="vendor/github.com/jchv/go-webview2/webview
 if($Test){go test -mod=vendor ./...;if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}}
 $env:CGO_ENABLED='0';$env:GOOS='windows';$env:GOARCH='amd64'
 New-Item -ItemType Directory -Force 'dist'|Out-Null
-go build -mod=vendor -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o 'dist/duolinks-Windows-v0.91.0.exe' .
+go build -mod=vendor -buildvcs=false -trimpath -ldflags="-s -w -H=windowsgui" -o 'dist/duolinks-Windows-v0.91.2.exe' .
 if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 foreach($file in @('duolinks.ico','voice_worker.py','setup-local-voice.ps1','README.md','MULTIDEVICE.md','THIRD_PARTY_NOTICES.md','THREE-LICENSE.txt','licenses')){Copy-Item $file dist -Recurse -Force}
 

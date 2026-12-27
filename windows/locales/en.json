@@ -250,6 +250,8 @@
   "选择本机壁纸": "Choose local wallpaper",
   "仅本应用使用；不上传或更改系统壁纸。": "Used only in this app. It is not uploaded and does not change your desktop wallpaper.",
   "液态玻璃": "Liquid glass",
+  "选择器材质": "Selector material",
+  "选择器材质保存失败": "Could not save selector material",
   "关于 duolinks": "About duolinks",
   "版本": "Version",
   "连接方式": "Connection",

@@ -36,7 +36,7 @@ final class DeviceCompatibility {
  static final class Snapshot {
   final LinkedHashMap<String,String> lines=new LinkedHashMap<>();
   void set(String key,String value){lines.put(key,value);}
-  String report(){StringBuilder s=new StringBuilder("duolinks compatibility report / 0.91.0\n");s.append("generated_utc_hour: ").append(java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.HOURS)).append('\n');for(Map.Entry<String,String> e:lines.entrySet())s.append(e.getKey()).append(": ").append(e.getValue()).append('\n');return s.toString();}
+  String report(){StringBuilder s=new StringBuilder("duolinks compatibility report / 0.91.2\n");s.append("generated_utc_hour: ").append(java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.HOURS)).append('\n');for(Map.Entry<String,String> e:lines.entrySet())s.append(e.getKey()).append(": ").append(e.getValue()).append('\n');return s.toString();}
  }
  static Snapshot snapshot(MainActivity a){
   Snapshot x=new Snapshot();Configuration config=a.getResources().getConfiguration();

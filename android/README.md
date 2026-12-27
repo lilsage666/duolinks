@@ -1,5 +1,5 @@
-# duolinks v0.91.0 — Android
-Windows companion required for remote operations. Android 8.0/API 26 and later. Release package app.lanpocket.remote.v3, versionName 0.91.0, versionCode 78.
+# duolinks v0.91.2 — Android
+Windows companion required for remote operations. Android 8.0/API 26 and later. Release package app.lanpocket.remote.v3, versionName 0.91.2, versionCode 80.
 ## Interface language
 The first launch follows Android’s display language. Chinese locales use Simplified Chinese; other locales use English. In **Settings → Language**, choose **System default**, **简体中文** or **English**. A manual choice survives restarts and is local to this phone. The picker does not change PC language, dictation output, custom app names, the workbench layout or pairing.
 ## Build
@@ -14,7 +14,7 @@ export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash tools/build-linux.sh
 ```
-Portable path outputs build-portable/duolinks-Android-v0.91.0-unsigned.apk. Signing is separate and must use YOUR authorized private signing identity. No signing key is distributed. A different signing identity cannot install over an existing release.
+Portable path outputs build-portable/duolinks-Android-v0.91.2-unsigned.apk. Signing is separate and must use YOUR authorized private signing identity. No signing key is distributed. A different signing identity cannot install over an existing release.
 ## Tests
 Pure Java protocol checks can run with JDK 21 and an independently obtained org.json:json:20250107 jar (test-only): `JSON_JAR=/path/to/json.jar bash tools/test-protocol.sh`. tests/*.java includes original integration/native regression fixtures for maintenance, not packaged into the app. Native fixture sources target Robolectric 4.14.1/API 35 and JUnit 4.13.2; tests exercise synthetic events, not a real phone. 
 ## Privacy and security
@@ -39,3 +39,5 @@ The built-in scanner uses the device camera only while the scan screen is visibl
 ### Release regression checks
 
 `tools/test-release.sh` runs the portable build (Android SDK 35, JDK 21 or compatible), historical JVM protocol tests, a real loopback TLS interruption/recovery test using a temporary generated certificate, and optionally the SDK35 native Robolectric tests. Supply the build variables documented above. For native testing supply `ROBOLECTRIC_CP` (Robolectric and its resolved JUnit/AndroidX runtime dependencies) and `ROBOLECTRIC_DEP_DIR` (offline Android SDK35 framework JAR cache). No production device, PIN, token, certificate or signing key is used. Actual phone Wi-Fi radio, OEM background behavior, physical sensors, camera and display require device testing.
+
+App-owned selection surfaces share the same translucent glass treatment: mode popovers, single/multiple choice dialogs (appearance, background, language, keyboard sound, workbench grid/actions/app combinations, shake binding, brightness lock/deadline/nightly schedule), installed-app selection, sensor source/position and legacy lock source/deadline dropdowns, and time pickers. App-owned forms and confirmation dialogs use the same rounded native window surface. Text remains opaque; Android's cross-window compositor blur is used only when API 31+ reports support. Otherwise the tinted translucent surface remains. System file, NFC, permissions and external chooser UI are not restyled.

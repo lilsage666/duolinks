@@ -151,6 +151,7 @@ var entranceMotionOverride bool // explicit local exception for startup only
 var entranceEnabled = true
 var entrancePrefPath string
 var glassPrefPath string
+var selectorMaterial0912 = "glass"
 
 const uiOrigin = "https://duolinks.invalid/ui"
 
@@ -211,6 +212,7 @@ type panelState struct {
 	Diagnostics92         diagnosticState092 `json:"diagnostics92"`
 	DevicesV91            map[string]any     `json:"devicesV91,omitempty"`
 	Language              string             `json:"uiLanguage"`
+	SelectorMaterial      string             `json:"selectorMaterial"`
 	SystemLanguage        string             `json:"systemLanguage"`
 	AppVoice              AppVoiceConfig     `json:"appVoice"`
 	Stats                 StatsStatus        `json:"stats"`
@@ -291,7 +293,7 @@ func webState() {
 	targetPreview := app.statusForegroundName()
 	binding := textOf(controls[22])
 	app.mu.Lock()
-	s := panelState{Language: uiPreference, SystemLanguage: readSystemUILocale(), PowerSaver: powerOK != 0 && power[3] == 1, ActiveWindow: fg == hwnd, LampEmotion: lampEmotionEnabled, LampIdle: lampIdleEnabled, WindowVisible: v != 0 && min == 0, Glass: glassEnabled, Entrance: entranceEnabled, EntranceOverride: entranceMotionOverride, Online: app.alive, Remote: app.remote, Auto: app.auto, Actions: app.actionEnabled, VoiceReady: voiceReady, VoiceState: app.lastAudio, Address: listenAddr, Device: "未连接", Target: capName, Binding: binding, Lux: "—", Brightness: app.brightness, Min: app.min, Max: app.max, Tip: tip, Launch: "未配置"}
+	s := panelState{Language: uiPreference, SelectorMaterial: selectorMaterial0912, SystemLanguage: readSystemUILocale(), PowerSaver: powerOK != 0 && power[3] == 1, ActiveWindow: fg == hwnd, LampEmotion: lampEmotionEnabled, LampIdle: lampIdleEnabled, WindowVisible: v != 0 && min == 0, Glass: glassEnabled, Entrance: entranceEnabled, EntranceOverride: entranceMotionOverride, Online: app.alive, Remote: app.remote, Auto: app.auto, Actions: app.actionEnabled, VoiceReady: voiceReady, VoiceState: app.lastAudio, Address: listenAddr, Device: "未连接", Target: capName, Binding: binding, Lux: "—", Brightness: app.brightness, Min: app.min, Max: app.max, Tip: tip, Launch: "未配置"}
 	if app.followForeground {
 		s.Target = "等待前台目标应用"
 		if app.remote && targetPreview != "" {
@@ -500,6 +502,15 @@ func bridge(message string) {
 			}
 		}
 		app.mu.Unlock()
+	case "setSelectorMaterial0912":
+		if !validSelectorMaterial0912(m.ID) {
+			return
+		}
+		if err := writeLocalJSON("selector-material-0912.json", m.ID); err != nil {
+			tip = "选择器材质保存失败"
+		} else {
+			selectorMaterial0912 = m.ID
+		}
 	case "setUILanguage":
 		if !validUILanguage(m.ID) {
 			return
@@ -1022,6 +1033,10 @@ func initializeWeb() error {
 	}
 	chrome.DataPath = filepath.Join(d, "DeskLink", "WebView4")
 	glassPrefPath = filepath.Join(d, "DeskLink", "glass-v4.json")
+	var savedSelectorMaterial string
+	if loadLocalJSON("selector-material-0912.json", &savedSelectorMaterial) && validSelectorMaterial0912(savedSelectorMaterial) {
+		selectorMaterial0912 = savedSelectorMaterial
+	}
 	var savedTiles []string
 	if loadLocalJSON("workbench-system-v17.json", &savedTiles) && savedTiles != nil && validSystemTiles(savedTiles) {
 		systemTileOrder = savedTiles
@@ -1084,6 +1099,7 @@ func renderEmbeddedDocument0921() string {
 	html = strings.ReplaceAll(html, "__LOCALE_UI__", localeUIJS)
 	html = strings.ReplaceAll(html, "__EN_CATALOG__", englishJSON)
 	html = strings.ReplaceAll(html, "__LOCALE_PREF__", uiPreference)
+	html = strings.ReplaceAll(html, "__SELECTOR_MATERIAL_CLASS0912__", selectorMaterialClass0912(selectorMaterial0912))
 	html = strings.ReplaceAll(html, "__SYSTEM_LOCALE__", readSystemUILocale())
 	html = strings.ReplaceAll(html, "__LAMP_SCRIPT__", lampJS)
 	html = strings.ReplaceAll(html, "__OPTICAL_SCRIPT__", opticalJS)
