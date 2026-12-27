@@ -2,7 +2,7 @@
 
 # duolinks
 
-[简体中文](README.zh-CN.md) · v0.91.2
+[简体中文](README.zh-CN.md) · v0.91.3 · [Downloads](https://github.com/lilsage666/duolinks/releases)
 
 **An Android light sensor and a shortcut pad for your Windows desk.**
 

@@ -54,15 +54,23 @@ func TestNativeWebDocumentRelease0910(t *testing.T) {
 	cr.DataPath = filepath.Join(base, "WebViewQA")
 	cr.SetGlobalPermission(edge.CoreWebView2PermissionStateDeny)
 	var ready, proof bool
+	var emptySave, unexpectedActions int
 	var detail string
 	cr.MessageCallback = func(raw string) {
 		var m struct {
 			Token, Action string
 			Pass          bool
 			Detail        string
+			IDs           []string `json:"ids"`
 		}
 		if json.Unmarshal([]byte(raw), &m) != nil || m.Token != uiSession {
 			return
+		}
+		if m.Action == "saveSystemTiles" && m.IDs != nil && len(m.IDs) == 0 {
+			emptySave++
+		}
+		if m.Action == "workbenchRun" || m.Action == "removeLaunch" || m.Action == "moveLaunch" {
+			unexpectedActions++
 		}
 		if m.Action == "ready" {
 			ready = true
@@ -102,7 +110,7 @@ func TestNativeWebDocumentRelease0910(t *testing.T) {
 			checked = true
 			token, _ := json.Marshal(uiSession)
 			cr.Eval(`(()=>{const q=s=>document.querySelector(s),checks={};
-            checks.brand=!!q("h1.brand");checks.publicVersion=document.body.textContent.includes("v0.91.2")&&!document.body.textContent.includes("v0.92.5");checks.controls=q("#controls-pane").getBoundingClientRect().width>0;checks.canvas=!!q("#lamp-model canvas");checks.renderer=typeof window.renderDeskLink==="function";checks.connectAnchor=!!q("#connect-short91").closest(".connection-line")&&document.querySelectorAll("#connect-short91").length===1;
+            checks.brand=!!q("h1.brand");checks.publicVersion=document.body.textContent.includes("v0.91.3")&&!document.body.textContent.includes("v0.92.5");checks.controls=q("#controls-pane").getBoundingClientRect().width>0;checks.canvas=!!q("#lamp-model canvas");checks.renderer=typeof window.renderDeskLink==="function";checks.connectAnchor=!!q("#connect-short91").closest(".connection-line")&&document.querySelectorAll("#connect-short91").length===1;
             q("#connect-short91").click();checks.connectJump=!q("#settings-pane").hidden&&!q("#setting-connection").hidden;
             q('[data-show="controls"]').click();for(let p of ["workbench","stats","settings"]){q('[data-show="'+p+'"]').click();checks[p]=!q("#"+p+"-pane").hidden}
             q('[data-setting="diagnostics"]').click();checks.diagnostic=!q("#setting-diagnostics").hidden&&!!q("#diagnostics-check92");
@@ -121,9 +129,15 @@ func TestNativeWebDocumentRelease0910(t *testing.T) {
             checks.pickerGlass=!baseSelect||forced||selectors.every(e=>glass(getComputedStyle(e,"::picker(select)")));renderSelectorMaterial0912({selectorMaterial:"glass"});const overrideGlass=(x)=>forced||!canBlur?(!x.backgroundColor.includes("rgba(")&&(x.backdropFilter==="none"||!canBlur)):x.backgroundColor.includes("rgba(")&&x.backdropFilter.includes("blur(");checks.selectorOverride=document.documentElement.classList.contains("selector-glass-force")&&q("#selector-material0912").value==="glass"&&(!baseSelect||forced||selectors.every(e=>overrideGlass(getComputedStyle(e,"::picker(select)"))))&&[...document.querySelectorAll(".menu91,.hold-dialog,.app-picker")].every(e=>overrideGlass(getComputedStyle(e)));renderSelectorMaterial0912({selectorMaterial:"system"});checks.selectorReset=!document.documentElement.classList.contains("selector-glass-force")&&q("#selector-material0912").value==="system";
             checks.menuGlass=[...document.querySelectorAll(".menu91,.hold-dialog,.app-picker")].every(e=>glass(getComputedStyle(e)));
             q('[data-show="controls"]').click();state.online=true;renderHome91(state);q("#peer-toggle").click();checks.menuOpens=!q("#peer-items").hidden&&q("#peer-toggle").getAttribute("aria-expanded")==="true";document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));checks.menuEscape=q("#peer-items").hidden&&q("#peer-toggle").getAttribute("aria-expanded")==="false";
+            q('[data-show="workbench"]').click();state.cal={};state.workbench=[{id:"sys.win",kind:"system",label:"Win"},{id:"launch.fixture",kind:"launch",label:"Fixture app",displayName:"Fixture app"},{id:"edit.save",kind:"key",label:"Save"}];state.systemTiles=["sys.win"];renderWorkbench(state);
+            checks.workbenchNormal=!q("#system-grid .wb-delete")&&!q("#apps-grid .wb-delete")&&!q("#apps-grid .wb-tile").disabled;
+            q("#tile-edit").click();const sysDelete=q("#system-grid .wb-delete"),appDelete=q("#apps-grid .wb-delete"),dr=sysDelete?.getBoundingClientRect(),ar=appDelete?.getBoundingClientRect();checks.workbenchRemove=!!sysDelete&&!!appDelete&&dr.width>=47.5&&dr.height>=47.5&&ar.width>=47.5&&ar.height>=47.5&&!!sysDelete.getAttribute("aria-label")&&!!appDelete.getAttribute("aria-label");checks.workbenchNoRun=q("#system-grid .wb-tile").disabled&&q("#apps-grid .wb-tile").disabled&&q("#group-launch").disabled&&!q("#editor-grid .wb-delete");appDelete.click();checks.workbenchConfirmGuard=!q("#wb-remove-app-dialog").open;sysDelete.click();checks.workbenchUntrustedSystem=Array.isArray(tileDraft)&&tileDraft.length===1&&!!q("#system-grid .wb-delete");updateTileDraft([]);checks.workbenchEmpty=Array.isArray(tileDraft)&&tileDraft.length===0&&!q("#system-grid .wb-delete");q("#tile-edit").click();checks.workbenchDone=!tileEditing;
             const pass=Object.values(checks).every(Boolean);chrome.webview.postMessage(JSON.stringify({token:` + string(token) + `,action:"isolated-proof",pass,detail:JSON.stringify({checks,width:track?.width,height:track?.height,row:row?.height,forced,reduceTransparency,canBlur,pickers,menus})}));},650);
             })()`)
 		}
+	}
+	if emptySave != 1 || unexpectedActions != 0 {
+		t.Fatalf("workbench fixture empty saves=%d unexpected actions=%d", emptySave, unexpectedActions)
 	}
 	if !ready || !proof {
 		t.Fatalf("native ready=%v proof=%v failure=%s", ready, proof, detail)

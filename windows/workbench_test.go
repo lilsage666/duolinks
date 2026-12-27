@@ -242,7 +242,7 @@ func TestV17SystemTileLayoutValidation(t *testing.T) {
 	if !validSystemTiles([]string{"sys.screenshot_full", "sys.play_pause", "sys.win_left"}) {
 		t.Fatal("catalog items rejected")
 	}
-	for _, v := range [][]string{{"sys.win", "sys.win"}, {"edit.save"}, {"arbitrary"}} {
+	for _, v := range [][]string{nil, {"sys.win", "sys.win"}, {"edit.save"}, {"arbitrary"}} {
 		if validSystemTiles(v) {
 			t.Fatal("bad layout accepted", v)
 		}

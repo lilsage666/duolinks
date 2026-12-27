@@ -1,9 +1,7 @@
 dist/
 *.exe
 *.dll
-!vendor/github.com/jchv/go-webview2/webviewloader/sdk/arm64/WebView2Loader.dll
-!vendor/github.com/jchv/go-webview2/webviewloader/sdk/x64/WebView2Loader.dll
-!vendor/github.com/jchv/go-webview2/webviewloader/sdk/x86/WebView2Loader.dll
+!vendor/github.com/jchv/go-webview2/webviewloader/sdk/*/WebView2Loader.dll
 *.pfx
 *.p12
 *.key

@@ -203,7 +203,7 @@ func completeDiagnostics092(rows []diagnosticRow092, ok bool, now time.Time) {
 }
 func generateDiagReport092(rows []diagnosticRow092, checked string, events []diagEvent092) string {
 	var b strings.Builder
-	b.WriteString("duolinks v0.91.2 compatibility report\nLocal read-only snapshot; no hardware writes were requested by diagnostics.\n")
+	b.WriteString("duolinks v0.91.3 compatibility report\nLocal read-only snapshot; no hardware writes were requested by diagnostics.\n")
 	b.WriteString("Checked (UTC): " + safeDiagText092(checked) + "\n\n")
 	for _, r := range cleanDiagRows092(rows) {
 		fmt.Fprintf(&b, "%s / %s [%s]: %s", r.Group, r.ID, r.Status, r.Value)

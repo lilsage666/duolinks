@@ -22,6 +22,6 @@ p=pathlib.Path(sys.argv[1])
 with zipfile.ZipFile(p/'unpacked.apk','a',compression=zipfile.ZIP_DEFLATED) as z: z.write(p/'dex'/'classes.dex','classes.dex')
 PY
 "$BT/zipalign" -f 4 "$OUT/unpacked.apk" "$OUT/aligned.apk"
-cp "$OUT/aligned.apk" "$OUT/duolinks-Android-v0.91.2-unsigned.apk"
-"$BT/zipalign" -c 4 "$OUT/duolinks-Android-v0.91.2-unsigned.apk"
-"$BT/aapt" dump badging "$OUT/duolinks-Android-v0.91.2-unsigned.apk"
+cp "$OUT/aligned.apk" "$OUT/duolinks-Android-v0.91.3-unsigned.apk"
+"$BT/zipalign" -c 4 "$OUT/duolinks-Android-v0.91.3-unsigned.apk"
+"$BT/aapt" dump badging "$OUT/duolinks-Android-v0.91.3-unsigned.apk"

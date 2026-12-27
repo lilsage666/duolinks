@@ -2,7 +2,7 @@
 
 # duolinks
 
-[English](README.md) · v0.91.2
+[English](README.md) · v0.91.3 · [下载](https://github.com/lilsage666/duolinks/releases)
 
 **让 Android 手机成为 Windows 的光照传感器和桌面快捷控制台。**
 

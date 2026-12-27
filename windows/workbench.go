@@ -334,6 +334,10 @@ func defaultSystemTiles() []string {
 	return []string{"sys.win", "sys.screenshot", "sys.mute", "sys.volume_up", "sys.volume_down", "sys.screenshot_window", "sys.screenshot_full"}
 }
 func validSystemTiles(ids []string) bool {
+	// Missing/null is not a deliberate empty layout; explicit [] is valid.
+	if ids == nil {
+		return false
+	}
 	allowed := map[string]bool{}
 	for _, v := range systemActions {
 		allowed[v.ID] = true

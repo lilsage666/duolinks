@@ -6,8 +6,8 @@ final class TileGrid {
  static final class Slot {
   final int column,row,width,height;
   Slot(int c,int r,int w,int h){column=c;row=r;width=w;height=h;}
-  int left(int unit,int gap){return column*(unit+gap)+gap/2;}
-  int top(int unit,int gap){return row*(unit+gap)+gap/2;}
+  int left(int unit,int gap){return column*(unit+gap);}
+  int top(int unit,int gap){return row*(unit+gap);}
   int pixelsW(int unit,int gap){return width*unit+(width-1)*gap;}
   int pixelsH(int unit,int gap){return height*unit+(height-1)*gap;}
  }

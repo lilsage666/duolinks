@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.91.3
+
+- Fixed clipped tiles on the right edge of the Android Workbench. Wide or tall keys keep their shape when the window changes size.
+- On Android, enter Edit and tap a tile to resize or remove it; hold and drag to reorder. On Windows, Edit Layout now shows a larger delete control. Removing the last tile leaves the layout empty after restart.
+- **中文：** 修复 Android 工作台右侧裁切，跨格按键可随窗口宽度正确排布。编辑时短按组件可调整或删除，长按拖动排序。Windows 的删除入口更明显；删掉最后一个按键后，重启仍会保留空布局。
+
 ## v0.91.2
 
 - Unified app-owned dropdowns, selection menus and dialogs with a translucent glass style, including brightness lock, warmth, settings, connection and workbench controls.
