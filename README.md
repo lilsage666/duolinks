@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/media/duolinks-icon.png" width="96" height="96" alt="duolinks" />
+</p>
+
 # duolinks
 
 [简体中文](README.zh-CN.md) · v0.90.1
@@ -5,6 +9,53 @@
 **Use your Android phone as a light sensor and a shortcut pad for Windows.**
 
 Place your phone beside your monitor and duolinks can adjust your display brightness as the room gets brighter or darker. Switch to the Workbench to launch an app, take a screenshot, adjust the volume, or dictate into the active window. The phone and PC communicate over your local network. You don’t need ADB or a USB cable for everyday use.
+
+## See it in action
+
+![The Windows Lighting page: the desk lamp, ambient light reading and display controls](docs/media/windows-lighting.png)
+
+*Windows Lighting shows ambient light and display brightness. Captured from the actual application interface in isolated Chromium with example readings.*
+
+<p align="center">
+  <img src="docs/media/windows-workbench.png" width="49%" alt="Windows Workbench with foreground-app shortcuts" />
+  <img src="docs/media/windows-statistics.png" width="49%" alt="Windows daily statistics charts" />
+</p>
+
+*Windows Workbench and Statistics, captured in the same isolated preview environment.*
+
+<p align="center">
+  <img src="docs/media/android-workbench.png" width="225" alt="Android Workbench with large shortcut tiles" />
+  &nbsp;
+  <img src="docs/media/android-statistics-zh.png" width="225" alt="Android Statistics with daily light and activity charts in Chinese" />
+  &nbsp;
+  <img src="docs/media/android-ambient.png" width="225" alt="Android always-on desk display with interactive shortcuts" />
+</p>
+
+*Android Workbench (English), Statistics (Chinese), and the always-on display. Captured from the app’s native Android interface in an API 35 simulation with example data, not from a physical phone.*
+
+### Meet the desk lamp
+
+![The lamp leans in, fills the frame, then steps back into place](docs/media/lamp-peek.gif)
+
+*The actual 3D lamp’s rare startup animation. The preview deliberately selects the 1% branch; normal launches are unchanged.*
+
+## How the phone and PC work together
+
+```mermaid
+flowchart TD
+  A["Android light sensor"] --> B["Send lux over the trusted LAN"]
+  B --> C["Windows validates the pairing token"]
+  C --> D{"Brightness mode"}
+  D -->|"Automatic"| E["Map fresh lux through the brightness profile"]
+  E --> F["Set a supported display's brightness"]
+  D -->|"Manual or locked"| G["Keep the chosen setting"]
+  F --> H["Report actual brightness to Android"]
+  G --> H
+  I["Android Workbench shortcut"] --> J["Windows checks the action and its permission"]
+  J -->|"Allowed"| K["Run the shortcut on the PC"]
+```
+
+Pairing identifies the phone; Windows still controls which remote actions it can perform. The LAN transport is HTTP, not TLS.
 
 ## Pair your devices
 

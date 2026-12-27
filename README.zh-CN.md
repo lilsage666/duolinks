@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/media/duolinks-icon.png" width="96" height="96" alt="duolinks" />
+</p>
+
 # duolinks · v0.90.1
 
 [English](README.md)
@@ -6,7 +10,52 @@
 
 duolinks 是面向 Windows 和 Android 的局域网协同工具。手机通过 Wi‑Fi 发送环境光读数，电脑按设定调整显示器；手机工作台还可作为可定制的快捷控制面板。不依赖 ADB，不要求日常连接 USB。
 
-> A LAN companion for Windows and Android: ambient-light driven brightness, a customizable remote workbench, and a playful 3D desk lamp.
+## 实际界面
+
+![Windows 光照页：3D 台灯、环境光读数与显示器亮度调节](docs/media/windows-lighting.png)
+
+*电脑端「光照」页同时显示环境光和显示器实际亮度。使用实际页面在隔离 Chromium 中渲染截取，所示读数为演示数据。*
+
+<p align="center">
+  <img src="docs/media/windows-workbench.png" width="49%" alt="Windows 工作台" />
+  <img src="docs/media/windows-statistics.png" width="49%" alt="Windows 每日统计" />
+</p>
+
+*电脑端工作台和统计页，来自相同的隔离演示环境。*
+
+<p align="center">
+  <img src="docs/media/android-workbench.png" width="225" alt="Android 工作台与快捷操作按键" />
+  &nbsp;
+  <img src="docs/media/android-statistics-zh.png" width="225" alt="Android 统计页的光照与使用时长图表" />
+  &nbsp;
+  <img src="docs/media/android-ambient.png" width="225" alt="Android 息屏工作台" />
+</p>
+
+*从左到右：英文工作台、中文每日统计、英文息屏工作台。实际 Android 原生界面在 API 35 模拟环境中运行截取，使用示例数据，非实体手机拍摄。*
+
+### 台灯彩蛋
+
+![台灯探出灯头，贴近镜头张望，再缩回并小跳归位](docs/media/lamp-peek.gif)
+
+*来自实际 3D 台灯的开场动画。为便于观看，演示中直接触发了概率为 1% 的彩蛋。*
+
+## 手机与电脑如何协作
+
+```mermaid
+flowchart TD
+  A["Android 环境光传感器"] --> B["经可信局域网发送照度"]
+  B --> C["Windows 校验配对令牌"]
+  C --> D{"当前亮度模式"}
+  D -->|"自动"| E["根据有效照度与校准配置计算亮度"]
+  E --> F["调整受支持显示器的亮度"]
+  D -->|"手动或锁定"| G["保留选定亮度"]
+  F --> H["将实际亮度回传手机"]
+  G --> H
+  I["手机工作台快捷操作"] --> J["Windows 检查操作及对应授权"]
+  J -->|"已允许"| K["在电脑上执行"]
+```
+
+配对只标识手机，能否执行各项远程操作仍由 Windows 端控制。局域网传输使用 HTTP，未使用 TLS 加密。
 
 ## 界面语言
 
