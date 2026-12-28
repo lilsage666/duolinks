@@ -120,11 +120,23 @@ func TestLuxCurve(t *testing.T) {
 		t.Fatal("bounds")
 	}
 	a, _ := newApp(t.TempDir())
+	now := time.Unix(1750000000, 0)
+	a.clockFn = func() time.Time { return now }
 	a.sample(10)
-	a.mu.Lock()
-	a.lastSeen = time.Now().Add(-time.Second)
-	a.mu.Unlock()
+	now = now.Add(time.Second)
 	a.sample(1000)
+	// A single large jump must not replace the baseline. log/expm1
+	// round trips are not an observable change in illuminance.
+	if math.Abs(a.ema-10) > 1e-9 || a.filterInput != 10 {
+		t.Fatalf("single outlier: ema=%v input=%v", a.ema, a.filterInput)
+	}
+	now = now.Add(200 * time.Millisecond)
+	a.sample(1000)
+	if a.filterInput != 1000 {
+		t.Fatalf("confirmed jump not accepted: input=%v", a.filterInput)
+	}
+	now = now.Add(100 * time.Millisecond)
+	a.advanceFilterLocked(now)
 	if a.ema <= 10 || a.ema >= 1000 || math.IsNaN(a.ema) {
 		t.Fatal(a.ema)
 	}

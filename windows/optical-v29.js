@@ -56,12 +56,41 @@ try{ctx=canvas.getContext("2d",{alpha:false})}catch(_){}
 if(!ctx){global.DuoOptical29=Object.freeze({...api,setBackground(){},setWallpaper(){}});return}
 function png(p,w,h){canvas.width=w;canvas.height=h;ctx.putImageData(new ImageData(p,w,h),0,0);return canvas.toDataURL("image/png")}
 const PADX=34,PADY=42;
-let silkArt;
-try{
- const src=texture(),pw=W+2*PADX,ph=H+2*PADY,expanded=new Uint8ClampedArray(pw*ph*4);
+// Authored non-photographic material field. The base texture remains byte-identical.
+const recipes0914={
+ porcelain:[[209,221,229],[249,252,253],0],
+ lunar:[[224,202,177],[255,247,232],1],
+ forest:[[193,209,191],[244,246,231],2],
+ midnight:[[17,29,48],[39,55,78],3],
+ obsidian:[[23,22,24],[53,46,47],4]
+};
+let activeSkin0914="original",activePixels0914=null,silkArt;
+function paintField0914(id) {
+ const recipe=recipes0914[id],src=texture();
+ if(!recipe)return src;
+ const [lo,hi,kind]=recipe,out=new Uint8ClampedArray(W*H*4);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const i=(y*W+x)*4,u=x/W,v=y/H;
+  const silk=clamp((src[i+1]-228)/27,0,1);
+  let detail=0;
+  if(kind===0) detail=.17*Math.cos(5*u+3*v)+.08*Math.exp(-Math.pow((u-.8+.25*v)/.08,2));
+  else if(kind===1) detail=.13*Math.cos(4*u-5*v)+.1*Math.cos(8*v+3*u);
+  else if(kind===2) detail=.19*Math.sin(6*u+3*v+Math.sin(4*v))+.09*Math.cos(6*v);
+  else if(kind===3) detail=.23*Math.sin(4*u+5*v)+.16*Math.exp(-Math.pow((v-.42-.09*Math.sin(u*5))/.12,2));
+  else detail=.14*Math.cos(7*u+3*v)+.12*Math.exp(-Math.pow((u+.57*v-.73)/.10,2));
+  const k=clamp(.22+.51*silk+detail,0,1);
+  for(let c=0;c<3;c++)out[i+c]=lo[c]+(hi[c]-lo[c])*k;
+  out[i+3]=255;
+ }
+ return out;
+}
+function materializeSkin0914(id){
+ activePixels0914=paintField0914(id);
+ const src=activePixels0914,pw=W+2*PADX,ph=H+2*PADY,expanded=new Uint8ClampedArray(pw*ph*4);
  for(let y=0;y<ph;y++)for(let x=0;x<pw;x++){const a=(clamp(y-PADY,0,H-1)*W+clamp(x-PADX,0,W-1))*4,b=(y*pw+x)*4;expanded.set(src.subarray(a,a+4),b)}
  silkArt='url("'+png(expanded,pw,ph)+'")';root.style.setProperty("--silk-image",silkArt);root.dataset.silk="sampled";
-}catch(_){return}
+}
+try{materializeSkin0914("original")}catch(_){return}
 let pending=false,failed=false,cache=new WeakMap(),lastRoot="",mode="dynamic",active=true,phaseMs=0,timer=0,lastTime=0,wall=null,dragging=false,forceMotion=false;
 const motion=matchMedia("(prefers-reduced-motion: reduce)");
 function canAnimate(){return mode==="dynamic"&&active&&!document.hidden&&(!motion.matches||forceMotion)&&!dragging}
@@ -69,6 +98,11 @@ function syncTimer(){
  if(canAnimate()&&!timer){lastTime=performance.now();timer=setInterval(()=>{const n=performance.now();phaseMs=(phaseMs+Math.min(1000,Math.max(0,n-lastTime)))%32000;lastTime=n;schedule()},250)}
  else if(!canAnimate()&&timer){clearInterval(timer);timer=0}
  root.dataset.silkAnimating=String(!!timer);root.dataset.silkPause=mode!=="dynamic"?"static":document.hidden||!active?"inactive":dragging?"dragging":motion.matches&&!forceMotion?"reduced":"running"
+}
+function setSkin(id){
+ if(id!=="original"&&!Object.hasOwn(recipes0914,id))id="original";
+ if(id===activeSkin0914)return;
+ try{materializeSkin0914(id);activeSkin0914=id;cache=new WeakMap();schedule()}catch(_){}
 }
 function setBackground(o={}){
  const next=["dynamic","static","wallpaper"].includes(o.mode)?o.mode:"dynamic",on=o.active!==false;forceMotion=o.forceMotion===true;
@@ -86,13 +120,13 @@ function setWallpaper(uri){
  }catch(_){wall=null;schedule()}};img.onerror=()=>{wall=null;schedule()};img.src=uri
 }
 function surface(el,rect,offset){
- let pixels=texture(),tw=W,th=H,art=silkArt,scaleX=rect.width/W,scaleY=rect.height/H,px=-(PADX+offset.x)*scaleX,py=-(PADY+offset.y)*scaleY,ww=(W+2*PADX)*scaleX,hh=(H+2*PADY)*scaleY;
+ let pixels=activePixels0914||texture(),tw=W,th=H,art=silkArt,scaleX=rect.width/W,scaleY=rect.height/H,px=-(PADX+offset.x)*scaleX,py=-(PADY+offset.y)*scaleY,ww=(W+2*PADX)*scaleX,hh=(H+2*PADY)*scaleY;
  let sx=1/scaleX,sy=1/scaleY,bx=offset.x,by=offset.y;
  if(mode==="wallpaper"&&wall){pixels=wall.pixels;tw=wall.w;th=wall.h;art=wall.art;const z=Math.max(rect.width/tw,rect.height/th);ww=tw*z;hh=th*z;px=(rect.width-ww)/2;py=(rect.height-hh)/2;sx=sy=1/z;bx=-px*sx;by=-py*sy}
  el.style.setProperty("--material-image",art);el.style.setProperty("--material-size",ww+"px "+hh+"px");el.style.setProperty("--material-pos",px+"px "+py+"px");
  return {rect,pixels,tw,th,sx,sy,bx,by}
 }
-global.DuoOptical29=Object.freeze({...api,setBackground,setWallpaper,refresh:schedule});
+global.DuoOptical29=Object.freeze({...api,setBackground,setWallpaper,setSkin,refresh:schedule});
 const selector=".glass:not(.switch), .tab, .settings-tab, .wb-remote-item, .deviceicon, .status";
 function selected(el){return el.matches(".primary,[aria-selected='true'],[aria-pressed='true']")}
 function paint(){
@@ -120,7 +154,7 @@ function paint(){
   for(const el of root.querySelectorAll(selector)){
    // Inactive tabs are transparent within the sampled nav rail; no stacked
    // fake layer. Accessible solid mode keeps CSS fallback and all controls.
-   if(reduced||((el.matches(".tab,.settings-tab"))&&!selected(el))){el.removeAttribute("data-optic");continue}
+   if(activeSkin0914!=="original"||reduced||((el.matches(".tab,.settings-tab"))&&!selected(el))){el.removeAttribute("data-optic");continue}
    const box=el.getBoundingClientRect(),w=box.width,h=box.height;
    if(w<2||h<2||box.bottom<-120||box.top>innerHeight+120)continue;
    const raw=getComputedStyle(el).borderTopLeftRadius;

@@ -1,13 +1,14 @@
-# duolinks Windows v0.91.3
-Windows 10/11 x64, Microsoft Edge WebView2 Runtime, Go 1.23 or newer (release built with Go 1.27.5). Build from this directory with `build-windows.cmd` or `powershell -NoProfile -File scripts/build-windows.ps1 -Test`. The complete source includes the three pinned Microsoft WebView2 SDK loader DLLs under their original BSD-3-Clause license; the build script verifies their SHA256 hashes before building offline. All modified Go dependencies are vendored for reproducibility. Do not run go mod vendor over this tree without reapplying local navigation hardening. Output: dist/duolinks-Windows-v0.91.3.exe and companion files. Exit an existing tray instance before launching. No Authenticode signature is supplied.
+# duolinks Windows v0.91.6
+Windows 10/11 x64, Microsoft Edge WebView2 Runtime, Go 1.23 or newer (release built with Go 1.27.5). Build from this directory with `build-windows.cmd` or `powershell -NoProfile -File scripts/build-windows.ps1 -Test`. The complete source includes the three pinned Microsoft WebView2 SDK loader DLLs under their original BSD-3-Clause license; the build script verifies their SHA256 hashes before building offline. All modified Go dependencies are vendored for reproducibility. Do not run go mod vendor over this tree without reapplying local navigation hardening. Output: dist/duolinks-Windows-v0.91.6.exe and companion files. Exit an existing tray instance before launching. No Authenticode signature is supplied.
 Optional local-only speech recognition: run setup-local-voice.ps1 manually to install pinned faster-whisper 1.2.1 and a base model. Setup is optional and requires internet; actual recognition uses local CPU model. No package credentials or model weights are included. Dependency version hashes are recorded in go.sum. Protocol and original settings paths deliberately unchanged to support upgrades; LAN pairing, privacy permissions and local data remain on the user's device.
 The project author has not yet selected a public source license; consult repository owner before publication or redistribution. Third-party notices below apply separately.
 
-Display language: Settings → Advanced & about → Display language. System default uses the Windows display language; Chinese-language systems display Simplified Chinese, and other systems display English. A manual selection is saved on this computer.
+Display language: Settings → Appearance → Display language. System default uses the Windows display language; Chinese-language systems display Simplified Chinese, and other systems display English. A manual selection is saved on this computer.
 
-## Public release v0.91.3
+## v0.91.6
+- Appearance is the fourth Settings category on both Windows and Android. Choose a skin, wallpaper, motion, or language here. Windows also offers app material controls. Lamp & feedback keeps interaction and sound controls; device permissions remain scoped to the selected phone.
 - Clearer Workbench editing and removal controls; removing a shortcut never uninstalls the application. Existing authorization and save behavior remain unchanged.
-- Unified selection menus with translucent glass surfaces, accessible contrast and keyboard controls. Settings → Lamp & sound (or appearance section) → Selector material: Glass (default) explicitly enables app-owned translucent menus; System default follows Windows reduced-transparency preferences, while high-contrast and reduced-motion remain respected. System-native dialogs remain unchanged.
+- Unified selection menus with translucent glass surfaces, accessible contrast and keyboard controls. Settings → Appearance → Selector material: Glass (default) explicitly enables app-owned translucent menus; System default follows Windows reduced-transparency preferences, while high-contrast and reduced-motion remain respected. System-native dialogs remain unchanged.
 This is the public version selected for the complete, latest development build. It includes all changes described below; the prior 0.92.x/0.91.x internal development labels are historical and do not imply a rollback of features. Protocol v91, configuration schemas, existing pairing identities and permissions remain unchanged.
 - Stable LAN connection: secure listener retains its 32-connection limit, expires unused keepalive connections after 8 seconds, and records a bounded capacity diagnostic event. Foreground and voice-readiness status observations no longer block authenticated heartbeats; actual actions still revalidate permissions and target state.
 
@@ -42,7 +43,7 @@ This is the public version selected for the complete, latest development build. 
 ## v0.91.6
 - Real CC0 Topre (default) and Hako mechanical keyboard recordings with five geometry-dependent key variants, plus actual spring/wood/hinge/rotary/switch Foley. Existing tactile, clicky and mute choices remain. Sound level and foreground/recording safety are unchanged. See ui-sfx/CC0-NOTICES.md and FOLEY manifests for provenance and file hashes.
 
-## v0.91.5
+## v0.91.6
 - Device grants are individually scoped and updated atomically; switching or upgrading a secondary phone no longer resets the primary phone's light or away state. Service stop cancels admitted requests and drains authority before restart.
 - TLS stays available when local UDP discovery is unavailable; the same discovery socket is retried without changing the server identity or device authorization. Manual address entry still verifies the saved PC public key.
 - Slow small bodies and large JSON responses cannot hold desktop authorization while waiting on the network; complete responses are bounded, with explicit errors instead of truncation.
@@ -57,3 +58,6 @@ The opening animation waits for the first visible, active Lighting view. If Wind
 - Lighting readouts use short vertical number-only transitions and fixed-size numeric lanes. A missing value is shown as a dash; a measured zero remains zero. Reduced-motion mode shows the latest value immediately. This is a display-only change; the brightness controller and network synchronization are unchanged.
 - Statistics retain the v0.90.3 PC-idle estimate. Only observed intervals in an awake, unlocked, active session after five minutes without input qualify. Phone overlap plus PC idle are disjoint categories; the sum is an estimate, not a measurement of actual slacking. Missing historic idle data are not retroactively reconstructed. Existing statistics and remote permissions remain required.
 - Retains the v0.90.2 high-contrast warmth selection fix.
+
+### Appearance / 外观
+[Studio finishes · 台灯与界面皮肤](SKINS.md)

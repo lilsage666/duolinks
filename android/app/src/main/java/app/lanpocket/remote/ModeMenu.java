@@ -5,7 +5,7 @@ import android.content.Context;import android.content.res.ColorStateList;import 
 final class ModeMenu {
  static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
  static GradientDrawable shape(Context c,boolean dark,int radius,boolean menu){
-  if(menu)return GlassPopup.surface(c,dark,radius);
+  if(menu||SkinPalette.active(c)!=null)return GlassPopup.surface(c,dark,radius);
   GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,dark?new int[]{0xff35373e,0xff292b31}:new int[]{0xffffffff,0xfff5f4f2});
   d.setCornerRadius(dp(c,radius));d.setStroke(dp(c,1),dark?0xff53565e:0xffe5e3df);return d;
  }

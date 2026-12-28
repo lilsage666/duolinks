@@ -564,7 +564,7 @@ func refresh() {
 		if app.statusVoiceReady() {
 			value(29, "本地语音 · 已就绪")
 		} else {
-			value(29, "本地语音 · 待安装")
+			value(29, "本地语音 · 待检查")
 		}
 	}
 	value(30, tip)
@@ -629,11 +629,7 @@ func command(id int) {
 		lockedPid.Store(0)
 		refresh()
 	case 28:
-		if speechReady() {
-			box("本地识别模型就绪；录音前确认目标应用及输入焦点。")
-		} else {
-			box("本地识别模型未安装；参阅使用说明配置语音引擎。")
-		}
+		requestSpeechProbe916()
 	case 32:
 		app.mu.Lock()
 		e := app.updateGrantLocked("actions", !app.selectedGrants91Locked().Actions)
@@ -799,6 +795,7 @@ func run() error {
 	app.focusFn = focused
 	app.insertFn = insertText
 	app.voiceReady = speechReady
+	app.voiceInspect916 = speechInspect916
 	app.voiceFn = speechRecognize
 	app.actionFn = dispatchAction
 	app.followForeground = true

@@ -15,6 +15,15 @@ func TestV40NativeGrantDPAPIIsolated(t *testing.T) {
 	other := "ZYXWVUTSRQPONMLKJIHGFEDC"
 	addr := "10.77.0.4"
 	bits := GrantBits{Brightness: true, Stats: true, Remote: true, Actions: false, Launch: true}
+	if qaReadOnly {
+		if e := saveProtectedGrants(token, addr, bits); e == nil {
+			t.Fatal("read-only build accepted a grant write")
+		}
+		if _, e := os.Stat(grantPath()); !os.IsNotExist(e) {
+			t.Fatal("read-only grant file should not exist", e)
+		}
+		return
+	}
 	if e := saveProtectedGrants(token, addr, bits); e != nil {
 		t.Fatal(e)
 	}

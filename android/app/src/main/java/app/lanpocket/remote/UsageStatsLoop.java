@@ -11,10 +11,10 @@ final class UsageStatsLoop {
  UsageStatsLoop(LanApi api,PowerManager power,KeyguardManager guard,Runnable authFailure){this.api=api;this.power=power;this.guard=guard;this.authFailure=authFailure;}
  void start(){running=true;note=UiLex.s("等待活动证据");timer=worker.scheduleWithFixedDelay(this::tick,0,250,TimeUnit.MILLISECONDS);}
  void sample(float x,float y,float z,long now){if(active)classifier.sample(x,y,z,now);}
- boolean interactive(){return active&&power!=null&&power.isInteractive()&&(guard==null||!guard.isKeyguardLocked())&&!power.isPowerSaveMode();}
- boolean candidate(){return DailyStats.candidate(active,AppVisibility.foreground(),interactive(),false,false,classifier.state(SystemClock.elapsedRealtime()));}
+ boolean interactive(){try{return active&&power!=null&&guard!=null&&power.isInteractive()&&!guard.isKeyguardLocked()&&!guard.isDeviceLocked()&&!power.isPowerSaveMode();}catch(RuntimeException unavailable){return false;}}
+ boolean candidate(){return candidate(interactive());}private boolean candidate(boolean interactive){return interactive&&DailyStats.candidate(active,AppVisibility.foreground(),true,false,false,classifier.state(SystemClock.elapsedRealtime()));}
  void networkChanged(){next=0;}
- private void tick(){if(!active)return;long now=SystemClock.elapsedRealtime();boolean value=candidate(),interaction=interactive();
+ private void tick(){if(!active)return;long now=SystemClock.elapsedRealtime();boolean interaction=interactive(),value=candidate(interaction);
   // A newly negative state immediately revokes the prior estimated activity; otherwise 5-second heartbeat.
   if(now<next&&!(last&&!value)&&!(lastInteractive&&!interaction))return;
   try{api.statsPresence(interaction,value);if(!active)return;last=value;lastInteractive=interaction;fails=0;next=SystemClock.elapsedRealtime()+5000;note=value?UiLex.s("正在同步估算活动"):UiLex.s("活动同步待机");}

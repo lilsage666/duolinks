@@ -37,10 +37,60 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 // One startup lottery per renderer document; idle uses a genuine truncated normal.
 function sampleIdleDelay(random=Math.random){let v;do{const u=Math.max(Number.MIN_VALUE,random()),w=random();v=20+4*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*w)}while(v<10||v>30||!Number.isFinite(v));return v*60000}
 function rareEntrance(random=Math.random){return random()<.01}
-const state={lux:null,mode:'auto',brightness:null,warmth:null,enhanced:false,continuous:false,emotionEnabled:true,idleEnabled:true,paused:false,ambient:false,inst:null,entrancePlayed:false,entranceRare:rareEntrance(),idleDelay:sampleIdleDelay(),lastActivity:performance.now()};
+const state={skin:'original',lux:null,mode:'auto',brightness:null,warmth:null,enhanced:false,continuous:false,emotionEnabled:true,idleEnabled:true,paused:false,ambient:false,inst:null,entrancePlayed:false,entranceRare:rareEntrance(),idleDelay:sampleIdleDelay(),lastActivity:performance.now()};
+// v0.91.4 | Orbit finish collection. Local cosmetic settings only; never hardware input.
+// sRGB swatches: bell, arm, base, sleeve, hinge, foot, inner enamel, motif, cool haze,
+// warm haze, studio fill. Surface families are separate from the interaction light.
+const finishes=Object.freeze({
+ porcelain:{sw:[0xc3d4d9,0xaac1ca,0xd5e1e2,0xb2bfc7,0x718795,0x485763,0xf0f4f0,0x557b90,0xb8cddc,0xf6ba64,0xddeaf4],rough:.22,metal:.018,coat:.65,coatR:.15,baseR:.28,trimR:.23,trimM:.87},
+ lunar:{sw:[0x8b2729,0xa2332f,0x8e2427,0xc39855,0xac7e41,0x472926,0xffe2a7,0xecc16e,0xcec4bd,0xf3a332,0xffe9cf],rough:.24,metal:.05,coat:.67,coatR:.14,baseR:.21,trimR:.25,trimM:.78},
+ forest:{sw:[0x718a70,0x8b9b80,0x596e59,0xa28a5d,0x6d684a,0x38473b,0xe2e2c8,0xd1d0ac,0xbfcbc0,0xebbc68,0xe0ebe3],rough:.53,metal:.005,coat:.12,coatR:.42,baseR:.5,trimR:.38,trimM:.65},
+ midnight:{sw:[0x243951,0x425870,0x20344a,0x92a2b4,0x60768c,0x2b3341,0xd6e0e2,0xa4c0cc,0x9ebddd,0xf4b561,0xdae7ff],rough:.38,metal:.35,coat:.26,coatR:.26,baseR:.38,trimR:.27,trimM:.82},
+ obsidian:{sw:[0x322e31,0x403d40,0x332e30,0xba815f,0x8f634c,0x262526,0xe6c7b0,0xc89169,0xc1bcc9,0xf0aa65,0xf3dfd7],rough:.38,metal:.55,coat:.30,coatR:.27,baseR:.34,trimR:.25,trimM:.83}
+});
+const validSkin=id=>typeof id==='string'&&(id==='original'||Object.prototype.hasOwnProperty.call(finishes,id));
+function setSkin(id){if(!validSkin(id))return false;if(state.skin===id)return true;state.skin=id;state.inst?.applyFinish(id);return true}
+// Lathe UV artwork. One 512x256 texture for the active finish, no new meshes, timers or draw loops.
+function finishGlaze(id,sw){
+ const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');if(!g)return null;
+ const css=n=>'#'+n.toString(16).padStart(6,'0');g.fillStyle=css(sw[0]);g.fillRect(0,0,512,256);
+ // Lathe profile doubles back behind the rolled lip. Lighter inner enamel below the lip
+ // keeps a dark shade from swallowing the working bulb, including in ambient/AOD view.
+ g.fillStyle=css(sw[6]);g.fillRect(0,0,512,115);
+ g.strokeStyle=g.fillStyle=css(sw[7]);g.lineCap='round';g.lineJoin='round';
+ const path=(f,w,a=1)=>{g.beginPath();f();g.lineWidth=w;g.globalAlpha=a;g.stroke();g.globalAlpha=1;};
+ const rule=(y,w,a=1)=>path(()=>{g.moveTo(0,y);g.lineTo(512,y)},w,a);
+ const dot=(x,y,r,a=1)=>{g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.globalAlpha=a;g.fill();g.globalAlpha=1;};
+ if(id==='lunar'){
+   // Original mirrored ram-horn cartouches, not a borrowed zodiac mark. Each horn turns
+   // inward toward a little lozenge; twin fine gilt lines continue around the edge.
+   rule(145,2,.96);rule(149,.85,.78);rule(205,.85,.68);
+   for(let i=0;i<4;i++){const x=64+128*i;for(const d of [-1,1]){
+     path(()=>{g.moveTo(x+d*3,168);g.bezierCurveTo(x+d*9,175,x+d*8,193,x+d*22,194);g.bezierCurveTo(x+d*36,195,x+d*40,179,x+d*31,173);g.bezierCurveTo(x+d*23,169,x+d*16,177,x+d*21,182);g.bezierCurveTo(x+d*23,185,x+d*27,182,x+d*26,180)},2.65,.99);
+     path(()=>{g.moveTo(x+d*6,167);g.bezierCurveTo(x+d*16,162,x+d*27,161,x+d*39,167)},1.45,.90);
+   }path(()=>{g.moveTo(x,153);g.lineTo(x+3.2,159);g.lineTo(x,165);g.lineTo(x-3.2,159);g.closePath()},1.4,.95);dot(x+64,177,2.1,.90)}
+ }else if(id==='porcelain'){
+   rule(145,1.35,.76);rule(149,.75,.55);
+   for(let j=0;j<3;j++)path(()=>{for(let x=0;x<=512;x+=2){const y=171+4.5*j+(5+.7*j)*Math.sin(x*Math.PI/64+.41*j)+1.6*Math.sin(x*Math.PI/32+.23*j);if(x===0)g.moveTo(x,y);else g.lineTo(x,y)}},1.10,j===1?.56:.42);
+ }else if(id==='forest'){
+   rule(146,1.2,.64);
+   for(let i=0;i<8;i++){const x=64*i+11;path(()=>{g.moveTo(x,161);g.quadraticCurveTo(x+13,166,x+30,187)},1.6,.84);
+     for(let j=0;j<4;j++){const u=x+4+j*5,y=163+j*4;path(()=>{g.moveTo(u-1,y-7);g.lineTo(u+3,y+3);g.lineTo(u+12,y+3)},1.25,.78)}}
+ }else if(id==='midnight'){
+   rule(145,1.1,.72);
+   for(let i=0;i<4;i++){const x=128*i;const p=[[4,174],[20,183],[36,170],[56,191],[71,185]];path(()=>p.forEach(([u,v],j)=>j?g.lineTo(x+u,v):g.moveTo(x+u,v)),.8,.70);for(const [u,v] of p)dot(x+u,v,1.7,.91);dot(x+96,167,1.1,.76);dot(x+113,187,.86,.85)}
+ }else{
+   rule(145,1.65,.96);rule(151,.85,.65);
+   // A sparse engraved guilloche rail, not a busy repeating texture.
+   for(let i=0;i<8;i++){const x=64*i;for(let j=0;j<3;j++)path(()=>{g.moveTo(x+6,161+3*j);g.lineTo(x+21,175+3*j);g.lineTo(x+34,163+3*j)},1.12,.81-.12*j)}
+ }
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;return tex;
+}
+
 const owns=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function setAppearance(part){
  if(!part||typeof part!=='object'||Array.isArray(part))return false;
+ if(owns(part,'skin'))setSkin(part.skin);
  if(part.mode==='auto'||part.mode==='manual')state.mode=part.mode;
  if(typeof part.enhanced==='boolean')state.enhanced=part.enhanced;
  if(typeof part.continuous==='boolean')state.continuous=part.continuous;
@@ -113,7 +163,7 @@ function createLamp(){
  const light=new T.PointLight(0xffb452,1,3.8,2);light.position.set(0,-.30,.035);shade.add(light);light.name='Bulb physical point light';
  const upperRig=new T.Group();upperRig.name='Upper arm hinge rig';upperRig.position.set(.36,1.53,0);root.add(upperRig);root.updateMatrixWorld(true);
  upperRig.attach(upperArm);for(const part of distalParts)upperRig.attach(part);upperRig.attach(shade);root.updateMatrixWorld(true);
- const shadeBase=shade.rotation.clone();const p=light.getWorldPosition(new T.Vector3());return {root,core,glass,light,shade,shadeBase,upperRig,lightPosition:p,aperture};
+ const shadeBase=shade.rotation.clone();const p=light.getWorldPosition(new T.Vector3());return {root,core,glass,light,shade,shadeBase,upperRig,lightPosition:p,aperture,surfaces:{ivory,ceramic,silver,satin,rubber,inner,head}};
 }
 function texture(mode){
  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const q=g.createRadialGradient(128,128,0,128,128,128);
@@ -397,7 +447,8 @@ function cameraPose(){
  const hopReserve=!entrance&&reaction&&reaction.kind==='double'?.53*Math.sin(Math.PI*reaction.elapsed/reaction.duration)**2:0;
  const r=5.65+(entrance?1.36*(1-smooth((elapsed-1.67)/.79)):0)+hopReserve;
  camera.position.set(target.x+r*Math.cos(pitch)*Math.sin(yaw),target.y+r*Math.sin(pitch),r*Math.cos(pitch)*Math.cos(yaw));
- camera.up.copy(upY);camera.lookAt(target);
+ // Normal hops only: share a little vertical camera travel, without altering lamp or rare-entry choreography.
+ const lift=entrance&&!state.entranceRare?Math.min(.34,group.position.y*.60):0;camera.position.y+=lift;camera.up.copy(upY);camera.lookAt(target.x,target.y+lift,target.z);
  const u=entrance&&state.entranceRare?elapsed/duration:0;
  const quint=x=>{x=clamp(x,0,1);return x*x*x*(10+x*(-15+6*x))};
  const k=u>0?quint((u-.065)/.185)*(1-quint((u-.52)/.14)):0;
@@ -497,6 +548,27 @@ function cameraPose(){
  function resize(){if(disposed||state.paused||document.hidden)return;if(contextLost&&!recoverContext())return;
    if(!measureViewport()){waitViewport();return}draw(performance.now(),true);if(pendingEntrance)schedule()
  }
+ // Skin changes update only authored surfaces, not the bulb or the emotion/motion state.
+ let appliedFinish=null,glaze=null,paint=null;
+ const surf=lamp.surfaces;const originalSurface=[surf.ivory,surf.ceramic,surf.satin,surf.silver,surf.rubber,surf.inner].map(m=>({color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat,clearcoatRoughness:m.clearcoatRoughness}));
+ function discardFinish(){if(glaze){glaze.dispose();glaze=null}if(paint){paint.dispose();paint=null}surf.head.material=surf.ivory}
+ function applyFinish(id){
+   if(!validSkin(id)||id===appliedFinish)return;
+   const was=appliedFinish;appliedFinish=id;discardFinish();
+   if(id==='original'){
+     if(was!==null){[surf.ivory,surf.ceramic,surf.satin,surf.silver,surf.rubber,surf.inner].forEach((m,i)=>{const v=originalSurface[i];m.color.setHex(v.color);m.roughness=v.roughness;m.metalness=v.metalness;if(v.clearcoat!==undefined){m.clearcoat=v.clearcoat;m.clearcoatRoughness=v.clearcoatRoughness}});fill.color.setHex(0xf0f3f7);beamColor0.setHex(0xb7c7d1);beamColor1.setHex(0xf7ab39)}
+   }else{
+     const f=finishes[id],s=f.sw;
+     const film=(m,c,r)=>{m.color.setHex(c);m.roughness=r;m.metalness=f.metal;m.clearcoat=f.coat;m.clearcoatRoughness=f.coatR;};
+     film(surf.ivory,s[1],f.rough);film(surf.ceramic,s[2],f.baseR);
+     surf.satin.color.setHex(s[3]);surf.satin.roughness=f.trimR;surf.satin.metalness=f.trimM;
+     surf.silver.color.setHex(s[4]);surf.silver.roughness=f.trimR;surf.silver.metalness=f.trimM;
+     surf.rubber.color.setHex(s[5]);surf.inner.color.setHex(s[6]);fill.color.setHex(s[10]);beamColor0.setHex(s[8]);beamColor1.setHex(s[9]);
+     glaze=finishGlaze(id,s);paint=surf.ivory.clone();paint.color.setHex(glaze?0xffffff:s[0]);paint.map=glaze;/* Existing lathe profile begins at the crown and descends: its exterior winds backwards. Cull the inward-wound face on themed glaze only. */paint.side=T.BackSide;paint.needsUpdate=true;surf.head.material=paint;
+   }
+   canvas.dataset.lampSkin=id;schedule();
+ }
+
  function updateAppearance(){if(contextLost)return;
    const nextBrightness=appearanceBrightness(),nextWarmth=appearanceWarmth();const changed=nextBrightness!==want||nextWarmth!==warmWant||state.enhanced!==enhancedWant||state.continuous!==continuousWant;want=nextBrightness;warmWant=nextWarmth;enhancedWant=state.enhanced;continuousWant=state.continuous;
    const goal=state.mode==='manual'?1:0;
@@ -577,11 +649,11 @@ function cameraPose(){
  canvas.addEventListener('webglcontextrestored',()=>{if(disposed||!contextLost||restoreCount>=1)return;restorePending=true;resize();armIdle();schedule()});
  
  const ro=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;if(ro)ro.observe(el);window.addEventListener('resize',resize);
- function dispose(){cancelPointer();emptyEmotion();resetSleep();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancelled,true);disposed=true;stopViewportRetry();if(raf)cancelAnimationFrame(raf);if(ro)ro.disconnect();window.removeEventListener('resize',resize);scene.traverse(o=>{o.geometry?.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});envTarget.dispose();renderer.dispose();try{renderer.forceContextLoss()}catch(_){}el.replaceChildren();}
+ function dispose(){discardFinish();cancelPointer();emptyEmotion();resetSleep();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancelled,true);disposed=true;stopViewportRetry();if(raf)cancelAnimationFrame(raf);if(ro)ro.disconnect();window.removeEventListener('resize',resize);scene.traverse(o=>{o.geometry?.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});envTarget.dispose();renderer.dispose();try{renderer.forceContextLoss()}catch(_){}el.replaceChildren();}
  function playEntrance(request={}){if(disposed||contextLost||state.entrancePlayed||pendingEntrance||modeInstant())return false;pendingEntrance=true;schedule();return true}
- resize();setLux(state.lux);armIdle();schedule();return {dispose,resize,setLux,pause,playEntrance,react,updateAppearance,noteActivity,setEmotionEnabled,setIdleEnabled,finishTouch,noteHostActivity};
+ applyFinish(state.skin);resize();setLux(state.lux);armIdle();schedule();return {applyFinish,dispose,resize,setLux,pause,playEntrance,react,updateAppearance,noteActivity,setEmotionEnabled,setIdleEnabled,finishTouch,noteHostActivity};
 }
-window.DuoLamp=Object.freeze({mount(element,options={}){const el=typeof element==='string'?document.getElementById(element):element;if(!el)return false;if(state.inst)state.inst.dispose();state.inst=createInstance(el,options);return !!state.inst},setLux(value){state.lux=typeof value==='number'&&Number.isFinite(value)?clamp(value,0,1000000):null;state.inst?.updateAppearance()},setAppearance(part){return setAppearance(part)},setPaused(v){state.paused=!!v;state.inst?.pause(state.paused)},setAmbientMode(v){state.ambient=!!v;state.inst?.resize()},resize(){state.inst?.resize()},playEntrance(options={}){return state.inst?.playEntrance(options)??false},react(kind){return state.inst?.react(kind)??false},noteActivity(){return state.inst?.noteActivity()??false},finishTouch(cancelled=false){return state.inst?.finishTouch(!!cancelled)??false},noteHostActivity(ageMs=0){return state.inst?.noteHostActivity(ageMs)??false},setEmotionEnabled(enabled){const on=!!enabled;if(on===state.emotionEnabled)return;state.emotionEnabled=on;state.inst?.setEmotionEnabled(on)},setIdleEnabled(enabled){const on=!!enabled;if(on===state.idleEnabled)return;state.idleEnabled=on;state.inst?.setIdleEnabled(on)},dispose(){state.inst?.dispose();state.inst=null}});
+window.DuoLamp=Object.freeze({setSkin,mount(element,options={}){const el=typeof element==='string'?document.getElementById(element):element;if(!el)return false;if(state.inst)state.inst.dispose();state.inst=createInstance(el,options);return !!state.inst},setLux(value){state.lux=typeof value==='number'&&Number.isFinite(value)?clamp(value,0,1000000):null;state.inst?.updateAppearance()},setAppearance(part){return setAppearance(part)},setPaused(v){state.paused=!!v;state.inst?.pause(state.paused)},setAmbientMode(v){state.ambient=!!v;state.inst?.resize()},resize(){state.inst?.resize()},playEntrance(options={}){return state.inst?.playEntrance(options)??false},react(kind){return state.inst?.react(kind)??false},noteActivity(){return state.inst?.noteActivity()??false},finishTouch(cancelled=false){return state.inst?.finishTouch(!!cancelled)??false},noteHostActivity(ageMs=0){return state.inst?.noteHostActivity(ageMs)??false},setEmotionEnabled(enabled){const on=!!enabled;if(on===state.emotionEnabled)return;state.emotionEnabled=on;state.inst?.setEmotionEnabled(on)},setIdleEnabled(enabled){const on=!!enabled;if(on===state.idleEnabled)return;state.idleEnabled=on;state.inst?.setIdleEnabled(on)},dispose(){state.inst?.dispose();state.inst=null}});
 
 })();
 window.DuoLamp.mount("lamp",{entrance:false});</script></body></html>

@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'app.lanpocket.remote'
   compileSdk 35
-  defaultConfig { applicationId 'app.lanpocket.remote.v3'; minSdk 26; targetSdk 35; versionCode 81; versionName '0.91.3' }
+  defaultConfig { applicationId 'app.lanpocket.remote.v3'; minSdk 26; targetSdk 35; versionCode 83; versionName '0.91.5' }
   compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
 }
 

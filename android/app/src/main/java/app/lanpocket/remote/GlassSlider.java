@@ -14,16 +14,16 @@ final class GlassSlider extends SeekBar {
  GlassSlider(Context c,int max,boolean warm,boolean dark){
   super(c);density=c.getResources().getDisplayMetrics().density;setMax(max);setMinimumHeight(px(48));setPadding(px(12),px(8),px(12),px(8));
   setSplitTrack(false);setProgressTintList(null);setProgressBackgroundTintList(null);setThumbTintList(null);
-  setProgressDrawable(new Track(density,warm,dark));setThumb(new Knob(density));setThumbOffset(px(16));
+  setProgressDrawable(new Track(density,warm,dark,SkinPalette.active(c)));setThumb(new Knob(density));setThumbOffset(px(16));
  }
  int px(float v){return Math.round(v*density);}
  boolean wasCancelled(){return canceled;}
  @Override public boolean onTouchEvent(MotionEvent e){int action=e.getActionMasked();if(action==MotionEvent.ACTION_DOWN)canceled=false;if(action==MotionEvent.ACTION_CANCEL)canceled=true;return super.onTouchEvent(e);}
  static final class Track extends Drawable{
   private final float d;private final boolean warm,dark; private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-  Track(float d,boolean warm,boolean dark){this.d=d;this.warm=warm;this.dark=dark;}
+  private final SkinPalette skin;Track(float d,boolean warm,boolean dark){this(d,warm,dark,null);} Track(float d,boolean warm,boolean dark,SkinPalette s){skin=s;this.d=d;this.warm=warm;this.dark=dark;}
   @Override public int getIntrinsicHeight(){return Math.round(8*d);}
-  @Override public void draw(Canvas c){Rect b=getBounds();float h=Math.min(b.height(),8*d),r=h/2,mid=(b.top+b.bottom)/2f;RectF bar=new RectF(b.left,mid-r,b.right,mid+r);p.setColor(dark?0xff41434a:0xffe1e1e5);c.drawRoundRect(bar,r,r,p);float end=b.left+(b.width()*getLevel()/10000f);if(end>b.left){int saved=c.save();c.clipRect(b.left,bar.top,end,bar.bottom);if(warm)p.setShader(new LinearGradient(bar.left,0,bar.right,0,0xfff4dcad,0xffcf8a36,Shader.TileMode.CLAMP));else p.setColor(dark?0xffb9bac2:0xff56575b);c.drawRoundRect(bar,r,r,p);p.setShader(null);c.restoreToCount(saved);}}
+  @Override public void draw(Canvas c){Rect b=getBounds();float h=Math.min(b.height(),8*d),r=h/2,mid=(b.top+b.bottom)/2f;RectF bar=new RectF(b.left,mid-r,b.right,mid+r);p.setColor(skin!=null?skin.line:dark?0xff41434a:0xffe1e1e5);c.drawRoundRect(bar,r,r,p);float end=b.left+(b.width()*getLevel()/10000f);if(end>b.left){int saved=c.save();c.clipRect(b.left,bar.top,end,bar.bottom);if(warm)p.setShader(new LinearGradient(bar.left,0,bar.right,0,0xfff4dcad,0xffcf8a36,Shader.TileMode.CLAMP));else p.setColor(skin!=null?skin.accent:dark?0xffb9bac2:0xff56575b);c.drawRoundRect(bar,r,r,p);p.setShader(null);c.restoreToCount(saved);}}
   @Override protected boolean onLevelChange(int level){invalidateSelf();return true;}
   @Override public void setAlpha(int a){p.setAlpha(a);}
   @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);}

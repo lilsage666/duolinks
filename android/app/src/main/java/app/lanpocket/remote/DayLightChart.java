@@ -2,7 +2,7 @@ package app.lanpocket.remote;
 import android.content.Context;import android.graphics.*;import android.view.*;import java.util.*;
 final class DayLightChart extends View {
  private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final boolean dark;private List<DailyStats.Point> points=Collections.emptyList();private DailyStats shown;private int selected=-1;private final int text,grid,line;private java.util.function.Consumer<String> selection;private float left,right,top,bottom;
- DayLightChart(Context c,boolean dark){super(c);this.dark=dark;text=dark?0xffc5c7cc:0xff62656b;grid=dark?0xff41444a:0xffe0e2e5;line=dark?0xffe9bb64:0xffb98124;setFocusable(true);}
+ DayLightChart(Context c,boolean dark){super(c);this.dark=dark;SkinPalette s=SkinPalette.active(c);text=s!=null?s.muted:dark?0xffc5c7cc:0xff62656b;grid=s!=null?s.line:dark?0xff41444a:0xffe0e2e5;line=s!=null?s.accent:dark?0xffe9bb64:0xffb98124;setFocusable(true);}
  void onSelect(java.util.function.Consumer<String> c){selection=c;}
  void show(DailyStats day){if(shown==day)return;if(shown==null||day==null||!shown.date.equals(day.date))selected=-1;shown=day;points=day==null?Collections.emptyList():day.light;detail();invalidate();}
  void detail(){DailyStats.Point point=StatsVisual.pointAt(points,selected);String label=selected<0?(points.isEmpty()?UiLex.s("暂无环境光记录"):UiLex.s("点按查看时段")):StatsVisual.time(selected)+" · "+(point==null?UiLex.s("无记录"):StatsVisual.lux(point.lux)+" lx");setContentDescription(UiLex.s("环境光照度折线，")+points.size()+UiLex.s("个有效时段，")+label+UiLex.s("，缺失时段断线"));if(selection!=null)selection.accept(label);}

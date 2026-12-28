@@ -2,7 +2,7 @@ package app.lanpocket.remote;
 import android.content.Context;import android.graphics.*;import android.view.*;import java.util.*;
 final class DayUsageChart extends View {
  final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final int text,grid,blue,amber,purple;DailyStats day;int selected=-1;java.util.function.Consumer<String> selection;float left,right,top,bottom;
- DayUsageChart(Context c,boolean dark){super(c);text=dark?0xffc5c7cc:0xff62656b;grid=dark?0xff41444a:0xffe0e2e5;blue=dark?0xff8cafd3:0xff617b9d;amber=dark?0xffe9ab67:0xffd28c42;purple=dark?0xffc4b1e5:0xff8d79bc;}
+ DayUsageChart(Context c,boolean dark){super(c);SkinPalette s=SkinPalette.active(c);text=s!=null?s.muted:dark?0xffc5c7cc:0xff62656b;grid=s!=null?s.line:dark?0xff41444a:0xffe0e2e5;blue=s!=null?s.accent:dark?0xff8cafd3:0xff617b9d;amber=dark?0xffe9ab67:0xffd28c42;purple=dark?0xffc4b1e5:0xff8d79bc;}
  void onSelect(java.util.function.Consumer<String> fn){selection=fn;}
  void show(DailyStats next){if(day==next)return;if(day==null||next==null||!day.date.equals(next.date))selected=-1;day=next;detail();invalidate();}
  void detail(){String value=selected<0?(day==null||day.hours.isEmpty()?UiLex.s("暂无活动记录"):UiLex.s("按小时统计 · 手机重叠属于电脑使用时间")):StatsVisual.hourDetail(day,selected);setContentDescription(value+UiLex.s("；空心柱表示无活动记录、覆盖未知"));if(selection!=null)selection.accept(value);}

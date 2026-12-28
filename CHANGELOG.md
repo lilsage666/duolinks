@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.91.6 (Windows) / v0.91.5 (Android, build 83)
+
+- Windows now carries the local transcription worker in the portable executable and can find an existing model when the portable model directory is incomplete. Model weights are not bundled.
+- Five lamp and interface finishes join Original. Appearance has its own Settings section on both platforms; finishes are saved separately on each device.
+- Includes corrections to high-light statistics, offline solar transitions at midnight, and settings layout on narrow windows.
+- **中文：** Windows 便携版内置本地语音工作程序；随身模型目录不完整时，会继续查找已有模型，不附带模型权重。双端新增五套皮肤，入口统一为「设置 → 应用外观 → 皮肤」，各自保存选择。本次发布还包含强光统计、离线日夜过渡及窄窗口设置布局修正。
+
 ## v0.91.3
 
 - Fixed clipped tiles on the right edge of the Android Workbench. Wide or tall keys keep their shape when the window changes size.

@@ -148,6 +148,29 @@ func (s *SolarController) load(p SolarPrefs, c *SolarCache) {
 func (s *SolarController) todayLocked(now time.Time) bool {
 	return s.cache != nil && s.zone != nil && s.cache.Date == now.In(s.zone).Format("2006-01-02")
 }
+
+// forecastDayLocked returns only a validated civil date covered by the cached
+// forecast. A cached second day must not suppress the normal next-day refresh.
+func (s *SolarController) forecastDayLocked(now time.Time) (SolarDay, bool) {
+	if s.cache == nil || s.zone == nil {
+		return SolarDay{}, false
+	}
+	c := s.cache
+	if s.todayLocked(now) {
+		return SolarDay{c.Date, c.Sunrise, c.Sunset}, true
+	}
+	d := c.Tomorrow
+	if d == nil || d.Date != now.In(s.zone).Format("2006-01-02") {
+		return SolarDay{}, false
+	}
+	date, e := time.Parse("2006-01-02", c.Date)
+	r, a := clockMinute(d.Sunrise)
+	v, b := clockMinute(d.Sunset)
+	if e != nil || d.Date != date.AddDate(0, 0, 1).Format("2006-01-02") || !a || !b || r == v {
+		return SolarDay{}, false
+	}
+	return *d, true
+}
 func (s *SolarController) status(now time.Time, p WarmthProfile) SolarStatus {
 	out := SolarStatus{Source: "manual", Sunrise: p.Sunrise, Sunset: p.Sunset, Reason: "本机手动时间"}
 	if s == nil {
@@ -171,12 +194,12 @@ func (s *SolarController) status(now time.Time, p WarmthProfile) SolarStatus {
 			out.Date = now.In(s.zone).Format("2006-01-02")
 		}
 	}
-	if s.todayLocked(now) {
-		out.Sunrise = s.cache.Sunrise
-		out.Sunset = s.cache.Sunset
-		out.Date = s.cache.Date
+	if day, ok := s.forecastDayLocked(now); ok {
+		out.Sunrise = day.Sunrise
+		out.Sunset = day.Sunset
+		out.Date = day.Date
 		out.Source = "cache"
-		if s.online {
+		if s.online && s.todayLocked(now) {
 			out.Source = "online"
 		}
 		out.Reason = "Open-Meteo 地区日出日落"
@@ -200,11 +223,12 @@ func (s *SolarController) schedule(p WarmthProfile, now time.Time) (WarmthProfil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.pref.Enabled || !s.todayLocked(now) {
+	day, ok := s.forecastDayLocked(now)
+	if !s.pref.Enabled || !ok {
 		return p, now
 	}
-	p.Sunrise = s.cache.Sunrise
-	p.Sunset = s.cache.Sunset
+	p.Sunrise = day.Sunrise
+	p.Sunset = day.Sunset
 	return p, now.In(s.zone)
 }
 func (s *SolarController) configure(p SolarPrefs, now time.Time) error {

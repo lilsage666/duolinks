@@ -3,10 +3,8 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"syscall"
 	"unicode/utf16"
@@ -125,48 +123,6 @@ func insertText(h, f uintptr, s string) error {
 		return errors.New("目标应用未接收全部 Unicode 输入")
 	}
 	return nil
-}
-func speechPaths() (string, string, string) {
-	home, _ := os.UserHomeDir()
-	exe, _ := os.Executable()
-	root := filepath.Dir(exe)
-	worker := filepath.Join(root, "voice_worker.py")
-	model := filepath.Join(home, "Documents", "DeskLink-V2-ASR", "model")
-	if _, e := os.Stat(filepath.Join(root, "model", "model.bin")); e == nil {
-		model = filepath.Join(root, "model")
-	}
-	py := filepath.Join(home, "AppData", "Local", "Programs", "Python", "Python312", "python.exe")
-	if _, e := os.Stat(py); e != nil {
-		py, _ = exec.LookPath("python")
-	}
-	return py, worker, model
-}
-func speechReady() bool {
-	py, w, m := speechPaths()
-	if py == "" {
-		return false
-	}
-	for _, p := range []string{py, w, filepath.Join(m, "model.bin"), filepath.Join(m, "config.json"), filepath.Join(m, "tokenizer.json")} {
-		i, e := os.Stat(p)
-		if e != nil || i.IsDir() || i.Size() == 0 {
-			return false
-		}
-	}
-	return true
-}
-func speechRecognize(ctx context.Context, path string) (string, error) {
-	if !speechReady() {
-		return "", errors.New("ASR not ready")
-	}
-	py, w, m := speechPaths()
-	cmd := exec.CommandContext(ctx, py, w, m, path)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	cmd.Env = append(os.Environ(), "HF_HUB_OFFLINE=1", "TRANSFORMERS_OFFLINE=1", "PYTHONUTF8=1")
-	b, e := cmd.Output()
-	if e != nil {
-		return "", errors.New("ASR failure")
-	}
-	return parseSpeechOutput(b, nativeSimplifiedChinese)
 }
 func color(r, g, b uintptr) uintptr { return r | (g << 8) | (b << 16) }
 

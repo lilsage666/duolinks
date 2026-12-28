@@ -14,7 +14,9 @@ final class SilkMotion{
  boolean phase(long time){float nx=x(time),ny=y(time);if(Math.abs(nx-x)<.05f&&Math.abs(ny-y)<.05f)return false;x=nx;y=ny;return true;}
  void select(String s,Bitmap bitmap){mode=mode(s);custom=bitmap;gpuFailed=false;x=y=0;cachedPixels=null;cachedPixelsSource=null;darkSource=darkTexture=null;}
  void setDark(boolean value){if(dark==value)return;dark=value;cachedPixels=null;cachedPixelsSource=null;darkSource=darkTexture=null;gpuFailed=false;}
- Bitmap texture(){Bitmap source="wallpaper".equals(mode)&&custom!=null?custom:OpticalGlass.texture();if(!dark)return source;if(darkTexture!=null&&darkSource==source)return darkTexture;
+ private SkinPalette skin;private Bitmap skinTexture;
+ void setSkin(SkinPalette next){if(skin!=null&&skin.index==next.index&&skin.dark==next.dark)return;skin=next;skinTexture=null;cachedPixels=null;cachedPixelsSource=null;gpuFailed=false;}
+ Bitmap texture(){if(skin!=null&&skin.index!=0&&!("wallpaper".equals(mode)&&custom!=null)){if(skinTexture==null)skinTexture=skin.artwork(OpticalGlass.W,OpticalGlass.H);return skinTexture;}Bitmap source="wallpaper".equals(mode)&&custom!=null?custom:OpticalGlass.texture();if(!dark)return source;if(darkTexture!=null&&darkSource==source)return darkTexture;
   int width=source.getWidth(),height=source.getHeight();int[] pixels=new int[width*height];source.getPixels(pixels,0,width,0,0,width,height);boolean customMode="wallpaper".equals(mode)&&custom!=null;
   for(int i=0;i<pixels.length;i++){int p=pixels[i],r=(p>>16)&255,g=(p>>8)&255,b=p&255;if(customMode){r=(int)(r*.22);g=(int)(g*.22);b=(int)(b*.22);}else{r=Math.max(16,Math.min(44,18+(r-238)));g=Math.max(17,Math.min(45,19+(g-237)));b=Math.max(19,Math.min(47,21+(b-236)));}pixels[i]=0xff000000|(r<<16)|(g<<8)|b;}
   darkSource=source;darkTexture=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);darkTexture.setPixels(pixels,0,width,0,0,width,height);return darkTexture;

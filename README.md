@@ -2,7 +2,7 @@
 
 # duolinks
 
-[简体中文](README.zh-CN.md) · v0.91.3 · [Downloads](https://github.com/lilsage666/duolinks/releases)
+[简体中文](README.zh-CN.md) · Windows 0.91.6 / Android 0.91.5 · [Downloads](https://github.com/lilsage666/duolinks/releases)
 
 **An Android light sensor and a shortcut pad for your Windows desk.**
 
@@ -36,6 +36,14 @@ Screenshots are from earlier builds of the actual interfaces and use example dat
 ![Tap, double-tap and long-press interactions](docs/media/lamp-interactions.gif)
 
 There is also a 1% chance of a hidden startup easter egg.
+
+## Appearance
+
+Open **Settings → Appearance → Skin** to keep the original lamp or try Cloud Porcelain, Year of the Goat, Pine Mist, Midnight Blue or Obsidian. Rotate the New Year lamp to see the gold horn motif on its shade. The phone and PC remember their finishes independently; switching a finish does not change brightness or pairing.
+
+<p align="center"><img src="docs/media/android-appearance-en.png" width="250" alt="Appearance settings on Android" /></p>
+
+[Design references and rendering notes](docs/FINISHES.md)
 
 ## What you can do
 

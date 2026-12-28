@@ -2,7 +2,7 @@
 
 # duolinks
 
-[English](README.md) · v0.91.3 · [下载](https://github.com/lilsage666/duolinks/releases)
+[English](README.md) · Windows 0.91.6 / Android 0.91.5 · [下载](https://github.com/lilsage666/duolinks/releases)
 
 **让 Android 手机成为 Windows 的光照传感器和桌面快捷控制台。**
 
@@ -36,6 +36,14 @@
 ![点击、双击和长按互动](docs/media/lamp-interactions.gif)
 
 此外，启动时有 1% 的概率触发隐藏彩蛋。
+
+## 外观
+
+打开 **设置 → 应用外观 → 皮肤**，可以保留经典台灯，也可以选云瓷、羊年新春、松雾、暮蓝或黑曜。羊年新春的两道金线藏在灯罩上，转动灯头就能看到。手机和电脑分别记住自己的选择，不影响调光或配对。
+
+<p align="center"><img src="docs/media/android-appearance-zh.png" width="250" alt="Android 应用外观设置" /></p>
+
+[设计参考与渲染说明](docs/FINISHES.md)
 
 ## 功能
 

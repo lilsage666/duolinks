@@ -12,6 +12,7 @@ import (
 type statusVoice091 struct {
 	at    time.Time
 	ready bool
+	issue string
 }
 type statusForeground091 struct {
 	at   time.Time
@@ -50,8 +51,13 @@ func (a *App) startStatusMetadata091() func() {
 	}
 	run(2*time.Second, func() {
 		started := time.Now()
-		ready := voiceFn != nil && voiceFn()
-		m.voice.Store(&statusVoice091{at: started, ready: ready})
+		ready, issue := false, ""
+		if a.voiceInspect916 != nil {
+			ready, issue = a.voiceInspect916()
+		} else {
+			ready = voiceFn != nil && voiceFn()
+		}
+		m.voice.Store(&statusVoice091{at: started, ready: ready, issue: issue})
 	})
 	run(time.Second, func() {
 		a.mu.Lock()
@@ -95,4 +101,14 @@ func (a *App) statusForegroundName() string {
 		return cleanAppName(a.foregroundNameFn())
 	}
 	return ""
+}
+
+func (a *App) statusVoiceIssue916() string {
+	if m := a.statusMetadata; m != nil {
+		v := m.voice.Load()
+		if v != nil && time.Since(v.at) >= 0 && time.Since(v.at) <= 6*time.Second {
+			return v.issue
+		}
+	}
+	return "正在检测本地语音"
 }

@@ -10,7 +10,7 @@ final class DailyStats {
   final boolean supported,enabled,remote;
   Capability(JSONObject root){JSONObject j=root==null?null:root.optJSONObject("stats");supported=j!=null;enabled=j!=null&&Boolean.TRUE.equals(j.opt("enabled"));remote=enabled&&Boolean.TRUE.equals(j.opt("remoteEnabled"));}
  }
- static final class Point {final int minute,samples;final double lux;Point(int minute,double lux,int samples){if(minute<0||minute>1435||minute%5!=0||!Double.isFinite(lux)||lux<0||lux>200000||samples<1||samples>100000)throw new IllegalArgumentException(UiLex.s("照度样本无效"));this.minute=minute;this.lux=lux;this.samples=samples;}}
+ static final class Point {final int minute,samples;final double lux;Point(int minute,double lux,int samples){if(minute<0||minute>1435||minute%5!=0||!Double.isFinite(lux)||lux<0||lux>1000000||samples<1||samples>100000)throw new IllegalArgumentException(UiLex.s("照度样本无效"));this.minute=minute;this.lux=lux;this.samples=samples;}}
  /** Optional server-authored extension. An incomplete or invalid group is unknown, not zero. */
  static final class IdleEstimate {
   final boolean available;final int idle,observed,total;

@@ -16,8 +16,8 @@ final class GlassPopup {
  static int ink(boolean dark){return dark?0xfff3f3f5:0xff252526;}
  static int[] colors(boolean dark){return dark?new int[]{0xe82a2c33,0xe824262b}:new int[]{0xd3ffffff,0xd9f9f8f7};}
  static GradientDrawable surface(Context c,boolean dark,int radius){
-  GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors(dark));
-  glass.setCornerRadius(dp(c,radius));glass.setStroke(dp(c,1),dark?0xcc65676f:0xd6e3e1de);return glass;
+  SkinPalette s=SkinPalette.active(c);int[] fill=s==null?colors(dark):new int[]{SkinPalette.alpha(s.surface,dark?236:228),SkinPalette.alpha(SkinPalette.mix(s.surface,s.base,.4f),dark?230:222)};GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TL_BR,fill);
+  glass.setCornerRadius(dp(c,radius));glass.setStroke(dp(c,1),s!=null?SkinPalette.alpha(s.line,211):dark?0xcc65676f:0xd6e3e1de);return glass;
  }
  static void window(Dialog dialog,boolean dark){
   Window w=dialog.getWindow();if(w==null)return;Context c=dialog.getContext();

@@ -115,6 +115,7 @@ type App struct {
 	brightness, info, lastAudio    string
 	pending                        float64
 	voiceReady                     func() bool
+	voiceInspect916                func() (bool, string)
 	statusMetadata                 *statusMetadata091
 	voiceFn                        func(context.Context, string) (string, error)
 	focusFn                        func(uintptr) uintptr

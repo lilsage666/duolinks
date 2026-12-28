@@ -1,7 +1,15 @@
-# duolinks v0.91.3 — Android
-Windows companion required for remote operations. Android 8.0/API 26 and later. Release package app.lanpocket.remote.v3, versionName 0.91.3, versionCode 81.
+# duolinks v0.91.5 — Android
+
+# Settings navigation / 设置导航
+
+设置 → **应用外观**（第四项）→ **皮肤**。不需要配对电脑。明暗模式、壁纸、丝绸动态和界面语言也在这里。常亮屏和离席状态位于单独的「常亮与离席」。
+
+Settings → **Appearance** (fourth category) → **Skin**. No PC pairing is required. Color mode, wallpaper, silk animation and language are local preferences. Always-on and away state remain separate.
+
+
+Windows companion required for remote operations. Android 8.0/API 26 and later. Release package app.lanpocket.remote.v3, versionName 0.91.5, versionCode 83.
 ## Interface language
-The first launch follows Android’s display language. Chinese locales use Simplified Chinese; other locales use English. In **Settings → Language**, choose **System default**, **简体中文** or **English**. A manual choice survives restarts and is local to this phone. The picker does not change PC language, dictation output, custom app names, the workbench layout or pairing.
+The first launch follows Android’s display language. Chinese locales use Simplified Chinese; other locales use English. In **Settings → Appearance → Language**, choose **System default**, **简体中文** or **English**. A manual choice survives restarts and is local to this phone. The picker does not change PC language, dictation output, custom app names, the workbench layout or pairing.
 ## Build
 Install Android Studio or JDK 17, Gradle 8.9, Android SDK Platform 35 and SDK Build Tools 35.0.0. AGP is pinned to 8.7.3. Gradle can fetch the pinned build plugin from Google's Maven repository; no third-party runtime dependency beyond standard Android APIs and the embedded Three.js library. From this directory:
 ```sh
@@ -14,7 +22,7 @@ export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash tools/build-linux.sh
 ```
-Portable path outputs build-portable/duolinks-Android-v0.91.3-unsigned.apk. Signing is separate and must use YOUR authorized private signing identity. No signing key is distributed. A different signing identity cannot install over an existing release.
+Portable path outputs build-portable/duolinks-Android-v0.91.5-unsigned.apk. Signing is separate and must use YOUR authorized private signing identity. No signing key is distributed. A different signing identity cannot install over an existing release.
 ## Tests
 Pure Java protocol checks can run with JDK 21 and an independently obtained org.json:json:20250107 jar (test-only): `JSON_JAR=/path/to/json.jar bash tools/test-protocol.sh`. tests/*.java includes original integration/native regression fixtures for maintenance, not packaged into the app. Native fixture sources target Robolectric 4.14.1/API 35 and JUnit 4.13.2; tests exercise synthetic events, not a real phone. 
 ## Privacy and security
@@ -45,3 +53,9 @@ App-owned selection surfaces share the same translucent glass treatment: mode po
 To delete an individual workbench tile: open Workbench → Edit, tap the tile (long press is for reordering), choose the dedicated Delete tile button and confirm. The change affects only the local layout. An intentionally empty layout is saved as such; Restore default layout remains a separate action.
 
 Workbench widths are fitted to the measured parent content area in physical pixels; the three-column template remains unchanged at supported phone widths. The grid uses whole-pixel tile widths/gaps and centers any leftover pixel; all horizontal/vertical spans, drag hit testing and AOD placement use the same geometry. Extremely narrow floating windows repack in order without modifying saved tiles. The AOD group clips its available width to the actual display insets before its pixel-shift offset.
+
+## Appearance / 外观
+
+Settings → Appearance → Skin offers Original, Cloud Porcelain, Year of the Goat, Pine Mist, Midnight Blue and Obsidian. Each phone stores its own choice. The background and the light/dark settings remain separate; selecting a skin does not remove a custom wallpaper. Screen-off controls stay black and the lamp keeps its selected finish. The native skin selector contains each design's story in Chinese and English.
+
+设置中的「皮肤」可选择原版、云瓷、羊年新春、松雾、暮蓝、黑曜。选择仅保存在本机；自定义壁纸、动态丝绸、明暗模式和工作台布局不变。熄屏继续使用黑底，台灯保留皮肤材质。
