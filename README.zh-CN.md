@@ -8,6 +8,8 @@
 
 把手机放在显示器旁边，duolinks 可以随房间光线调节屏幕。需要操作电脑时，手机也能作为工作台，一键打开应用、截图、控制媒体播放或进行语音输入。日常使用通过局域网连接，不需要 ADB 或 USB 数据线。
 
+[查看五款台灯皮肤](#主题皮肤)
+
 ## 界面截图
 
 ![Windows 光照页](docs/media/windows-lighting-zh.png)
@@ -37,11 +39,24 @@
 
 此外，启动时有 1% 的概率触发隐藏彩蛋。
 
-## 外观
+## 主题皮肤
 
-打开 **设置 → 应用外观 → 皮肤**，可以保留经典台灯，也可以选云瓷、羊年新春、松雾、暮蓝或黑曜。羊年新春的两道金线藏在灯罩上，转动灯头就能看到。手机和电脑分别记住自己的选择，不影响调光或配对。
+在手机或电脑上打开 **设置 → 应用外观 → 皮肤**。两端分别记住自己的选择：电脑可以保留「经典」，手机则换成另一款。皮肤会改变台灯材质、页面背景和控件配色，不会改动亮度设置或配对。
 
-<p align="center"><img src="docs/media/android-appearance-zh.png" width="250" alt="Android 应用外观设置" /></p>
+| 实渲预览 | 皮肤 |
+| :---: | :--- |
+| <img src="docs/media/skins/porcelain.png" width="144" alt="云瓷台灯" /> | **云瓷**<br>白瓷在阴天的窗边泛出一点青灰。灯沿的三道水纹和银灰铰链留住了这层颜色。 |
+| <img src="docs/media/skins/lunar.png" width="144" alt="羊年新春台灯" /> | **羊年新春**<br>转一转朱漆灯罩，两道金线卷成一对羊角，把「三阳开泰」的祝福藏在灯上。 |
+| <img src="docs/media/skins/forest.png" width="144" alt="松雾台灯" /> | **松雾**<br>鼠尾草绿配哑光黄铜。转动灯头，灯罩侧面的松针细纹才显出来。 |
+| <img src="docs/media/skins/midnight.png" width="144" alt="暮蓝台灯" /> | **暮蓝**<br>灯罩取天黑前最后一层蓝，边沿散着几颗星点，衬出灯泡的柔白。 |
+| <img src="docs/media/skins/obsidian.png" width="144" alt="黑曜台灯" /> | **黑曜**<br>炭黑缎面收住反光，只让支架和铰链露出几处暖铜色。 |
+
+<details>
+<summary>在 Android 上查看皮肤入口</summary>
+
+<img src="docs/media/android-appearance-zh.png" width="250" alt="Android 应用外观设置" />
+
+</details>
 
 [设计参考与渲染说明](docs/FINISHES.md)
 

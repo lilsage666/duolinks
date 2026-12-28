@@ -8,6 +8,8 @@
 
 Place your phone next to your monitor. duolinks can follow the light in the room, while the same phone gives you quick access to apps, media controls, screenshots, shortcuts and voice input. Everyday control runs over a local network, without ADB or a USB cable.
 
+[See the five lamp finishes](#skins)
+
 ## Screenshots
 
 ![Lighting on Windows](docs/media/windows-lighting.png)
@@ -37,11 +39,24 @@ Screenshots are from earlier builds of the actual interfaces and use example dat
 
 There is also a 1% chance of a hidden startup easter egg.
 
-## Appearance
+## Skins
 
-Open **Settings → Appearance → Skin** to keep the original lamp or try Cloud Porcelain, Year of the Goat, Pine Mist, Midnight Blue or Obsidian. Rotate the New Year lamp to see the gold horn motif on its shade. The phone and PC remember their finishes independently; switching a finish does not change brightness or pairing.
+Open **Settings → Appearance → Skin** on Android or Windows. Each device remembers its own choice, so you can keep **Original** on the PC and try a different finish on the phone. Skins change the lamp, background and controls, not your brightness settings or pairing.
 
-<p align="center"><img src="docs/media/android-appearance-en.png" width="250" alt="Appearance settings on Android" /></p>
+| Lamp preview | Finish |
+| :---: | :--- |
+| <img src="docs/media/skins/porcelain.png" width="144" alt="Cloud Porcelain lamp" /> | **Cloud Porcelain**<br>The shade takes its blue tint from white porcelain beside an overcast window. Three fine ripples circle the rim. |
+| <img src="docs/media/skins/lunar.png" width="144" alt="Year of the Goat lamp" /> | **Year of the Goat**<br>Turn the vermilion shade to see two gold lines curl into ram’s horns, a Lunar New Year wish for good fortune. |
+| <img src="docs/media/skins/forest.png" width="144" alt="Pine Mist lamp" /> | **Pine Mist**<br>Sage green meets aged brass. Turn the shade and fine pine-needle markings come into view. |
+| <img src="docs/media/skins/midnight.png" width="144" alt="Midnight Blue lamp" /> | **Midnight Blue**<br>A deep blue shade recalls the last light before nightfall. A few stars mark the rim around the soft white bulb. |
+| <img src="docs/media/skins/obsidian.png" width="144" alt="Obsidian lamp" /> | **Obsidian**<br>The charcoal satin shade keeps reflections soft. Warm copper catches the light on the arm and hinges. |
+
+<details>
+<summary>Where to find skins on Android</summary>
+
+<img src="docs/media/android-appearance-en.png" width="250" alt="Android Appearance settings" />
+
+</details>
 
 [Design references and rendering notes](docs/FINISHES.md)
 
